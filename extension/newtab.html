@@ -33,22 +33,70 @@
   </div>
 
   <div id="tileMenu" class="tile-menu" role="menu" aria-label="Opsi pintasan" hidden>
+    <button type="button" id="menuOpenFolderBtn" class="tile-menu__item" role="menuitem" hidden>
+      <span>Buka folder</span>
+    </button>
+    <button type="button" id="menuRenameFolderBtn" class="tile-menu__item" role="menuitem" hidden>
+      <span>Ubah nama folder</span>
+    </button>
     <button type="button" id="menuEditBtn" class="tile-menu__item" role="menuitem">
-      <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 20h9"/>
-        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-      </svg>
       <span>Ubah</span>
     </button>
+    <button type="button" id="menuMoveLeftBtn" class="tile-menu__item" role="menuitem">
+      <span>Geser kiri</span>
+    </button>
+    <button type="button" id="menuMoveRightBtn" class="tile-menu__item" role="menuitem">
+      <span>Geser kanan</span>
+    </button>
+    <button type="button" id="menuCreateFolderBtn" class="tile-menu__item" role="menuitem" hidden>
+      <span>Buat folder dengan...</span>
+    </button>
+    <button type="button" id="menuMoveToFolderBtn" class="tile-menu__item" role="menuitem" hidden>
+      <span>Masukkan ke folder...</span>
+    </button>
+    <button type="button" id="menuExtractBtn" class="tile-menu__item" role="menuitem" hidden>
+      <span>Keluarkan dari folder</span>
+    </button>
+    <button type="button" id="menuDissolveFolderBtn" class="tile-menu__item" role="menuitem" hidden>
+      <span>Bubarkan folder</span>
+    </button>
     <button type="button" id="menuDeleteBtn" class="tile-menu__item tile-menu__item--danger" role="menuitem">
-      <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 6h18"/>
-        <path d="M8 6V4h8v2"/>
-        <path d="M19 6l-1 14H6L5 6"/>
-      </svg>
       <span>Hapus</span>
     </button>
   </div>
+
+  <dialog id="folderDialog" class="app-dialog folder-dialog" aria-label="Folder">
+    <div class="folder-dialog__body">
+      <div class="folder-dialog__header">
+        <label for="folderTitleInput" class="sr-only">Nama folder</label>
+        <input
+          id="folderTitleInput"
+          class="folder-title-input"
+          type="text"
+          maxlength="80"
+          autocomplete="off"
+          placeholder="Nama folder"
+        >
+        <button type="button" id="closeFolderBtn" class="icon-btn" aria-label="Tutup folder">
+          <svg class="btn-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <ul id="folderGrid" class="shortcut-grid shortcut-grid--folder" aria-label="Isi folder"></ul>
+      <p class="folder-dialog__hint">Seret pintasan ke luar dialog untuk mengembalikan ke grid.</p>
+    </div>
+  </dialog>
+
+  <dialog id="pickerDialog" class="app-dialog picker-dialog" aria-labelledby="pickerTitle">
+    <div class="dialog-form">
+      <h2 id="pickerTitle" class="dialog-title">Pilih tujuan</h2>
+      <ul id="pickerList" class="picker-list"></ul>
+      <div class="dialog-actions">
+        <button type="button" id="cancelPickerBtn" class="btn btn--text">Batal</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="shortcutDialog" class="app-dialog" aria-labelledby="dialogTitle">
     <form id="shortcutForm" class="dialog-form" novalidate>

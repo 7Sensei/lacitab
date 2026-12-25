@@ -20,7 +20,7 @@ export function getInitialLetter(title, url) {
   return "?";
 }
 
-function getFaviconUrl(url) {
+export function getFaviconUrl(url) {
   try {
     const parsed = new URL(url);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
@@ -32,7 +32,7 @@ function getFaviconUrl(url) {
   return null;
 }
 
-function createIconSvg(kind) {
+export function createIconSvg(kind) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
@@ -64,18 +64,64 @@ function createIconSvg(kind) {
   return svg;
 }
 
-function applyInitialFallback(surface, item) {
+function applyInitialFallback(surface, item, isMini = false) {
   surface.replaceChildren();
   surface.classList.remove("tile-surface--custom");
-  surface.classList.add("tile-surface--initial");
+  surface.classList.add(isMini ? "folder-mini--initial" : "tile-surface--initial");
   const letter = document.createElement("span");
-  letter.className = "tile-initial";
+  letter.className = isMini ? "folder-mini__letter" : "tile-initial";
   letter.setAttribute("aria-hidden", "true");
   letter.textContent = getInitialLetter(item.title, item.url);
   surface.appendChild(letter);
 }
 
-function createTileSurface(item) {
+export function createMiniIcon(item) {
+  const slot = document.createElement("span");
+  slot.className = "folder-mini";
+
+  if (isSafeRasterDataUrl(item.icon)) {
+    const img = document.createElement("img");
+    img.className = "folder-mini__img folder-mini__img--uploaded";
+    img.src = item.icon;
+    img.alt = "";
+    img.width = 20;
+    img.height = 20;
+    img.decoding = "async";
+    img.addEventListener("error", () => applyInitialFallback(slot, item, true), { once: true });
+    slot.appendChild(img);
+    return slot;
+  }
+
+  const faviconUrl = getFaviconUrl(item.url);
+  if (faviconUrl) {
+    const img = document.createElement("img");
+    img.className = "folder-mini__img";
+    img.src = faviconUrl;
+    img.alt = "";
+    img.width = 16;
+    img.height = 16;
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => applyInitialFallback(slot, item, true), { once: true });
+    img.addEventListener(
+      "load",
+      () => {
+        if (img.naturalWidth === 0 || img.naturalHeight === 0) {
+          applyInitialFallback(slot, item, true);
+        }
+      },
+      { once: true }
+    );
+    slot.appendChild(img);
+    return slot;
+  }
+
+  applyInitialFallback(slot, item, true);
+  return slot;
+}
+
+export function createTileSurface(item) {
   const surface = document.createElement("span");
   surface.className = "tile-surface";
 
@@ -122,15 +168,20 @@ function createTileSurface(item) {
   return surface;
 }
 
-function createLinkTile(item, handlers) {
+export function createLinkTile(item, handlers, options = {}) {
   const li = document.createElement("li");
   li.className = "tile-item";
   li.dataset.id = item.id;
+  li.dataset.type = "link";
+  if (options.folderId) {
+    li.dataset.folderId = options.folderId;
+  }
 
   const anchor = document.createElement("a");
   anchor.className = "tile-link";
   anchor.href = item.url;
   anchor.title = item.title;
+  anchor.draggable = false;
 
   const surface = createTileSurface(item);
   const label = document.createElement("span");
@@ -151,12 +202,12 @@ function createLinkTile(item, handlers) {
   menuBtn.addEventListener("click", (event) => {
     event.stopPropagation();
     const rect = menuBtn.getBoundingClientRect();
-    handlers.onOpenMenu(item, { x: rect.right, y: rect.bottom }, menuBtn);
+    handlers.onOpenMenu(item, { x: rect.right, y: rect.bottom }, menuBtn, options.folderId || null);
   });
 
   li.addEventListener("contextmenu", (event) => {
     event.preventDefault();
-    handlers.onOpenMenu(item, { x: event.clientX, y: event.clientY }, menuBtn);
+    handlers.onOpenMenu(item, { x: event.clientX, y: event.clientY }, menuBtn, options.folderId || null);
   });
 
   li.appendChild(anchor);
@@ -164,9 +215,59 @@ function createLinkTile(item, handlers) {
   return li;
 }
 
-function createAddTile(onAdd) {
+function createFolderTile(folder, handlers) {
   const li = document.createElement("li");
   li.className = "tile-item";
+  li.dataset.id = folder.id;
+  li.dataset.type = "folder";
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tile-folder";
+  button.title = folder.title;
+  button.setAttribute("aria-label", `Buka folder ${folder.title}, ${folder.items.length} pintasan`);
+
+  const surface = document.createElement("span");
+  surface.className = "tile-surface tile-surface--folder";
+  for (const child of folder.items.slice(0, 4)) {
+    surface.appendChild(createMiniIcon(child));
+  }
+
+  const label = document.createElement("span");
+  label.className = "tile-label";
+  label.textContent = folder.title;
+
+  button.appendChild(surface);
+  button.appendChild(label);
+  button.addEventListener("click", () => handlers.onOpenFolder(folder, button));
+
+  const menuBtn = document.createElement("button");
+  menuBtn.type = "button";
+  menuBtn.className = "tile-menu-btn";
+  menuBtn.setAttribute("aria-haspopup", "menu");
+  menuBtn.setAttribute("aria-expanded", "false");
+  menuBtn.setAttribute("aria-label", `Menu folder ${folder.title}`);
+  menuBtn.appendChild(createIconSvg("more"));
+
+  menuBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const rect = menuBtn.getBoundingClientRect();
+    handlers.onOpenMenu(folder, { x: rect.right, y: rect.bottom }, menuBtn, null);
+  });
+
+  li.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    handlers.onOpenMenu(folder, { x: event.clientX, y: event.clientY }, menuBtn, null);
+  });
+
+  li.appendChild(button);
+  li.appendChild(menuBtn);
+  return li;
+}
+
+function createAddTile(onAdd) {
+  const li = document.createElement("li");
+  li.className = "tile-item tile-item--add";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -190,7 +291,9 @@ function createAddTile(onAdd) {
 export function renderGrid(gridElement, items, handlers) {
   const fragment = document.createDocumentFragment();
   for (const item of items) {
-    if (item.type === "link") {
+    if (item.type === "folder") {
+      fragment.appendChild(createFolderTile(item, handlers));
+    } else if (item.type === "link") {
       fragment.appendChild(createLinkTile(item, handlers));
     }
   }

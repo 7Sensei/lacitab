@@ -193,6 +193,7 @@ input[type="file"] {
 }
 
 .tile-link,
+.tile-folder,
 .tile-add {
   display: flex;
   flex-direction: column;
@@ -209,11 +210,13 @@ input[type="file"] {
 }
 
 .tile-link:hover,
+.tile-folder:hover,
 .tile-add:hover {
   background-color: var(--md-sys-state-hover);
 }
 
 .tile-link:active,
+.tile-folder:active,
 .tile-add:active {
   background-color: var(--md-sys-state-pressed);
 }
@@ -239,6 +242,52 @@ input[type="file"] {
   background-color: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
   border-color: transparent;
+}
+
+.tile-surface--folder {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  place-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background-color: var(--md-sys-color-surface-container-high);
+  border-color: var(--md-sys-color-outline-variant);
+}
+
+.folder-mini {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  overflow: hidden;
+  background-color: var(--md-sys-color-surface-container-lowest);
+}
+
+.folder-mini--initial {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.folder-mini__img {
+  width: 1rem;
+  height: 1rem;
+  object-fit: contain;
+}
+
+.folder-mini__img--uploaded {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.folder-mini__letter {
+  font-size: 0.6875rem;
+  line-height: 1;
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  user-select: none;
 }
 
 .tile-surface--add {
@@ -357,8 +406,194 @@ input[type="file"] {
   background-color: var(--md-sys-state-pressed);
 }
 
+.tile-menu__item:disabled {
+  opacity: 0.45;
+}
+
 .tile-menu__item--danger {
   color: var(--md-sys-color-error);
+}
+
+/* Tombol ikon bulat (tutup dialog folder) */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--lacitab-tap-target);
+  height: var(--lacitab-tap-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.icon-btn:hover {
+  background-color: var(--md-sys-state-hover);
+  color: var(--md-sys-color-on-surface);
+}
+
+.icon-btn:active {
+  background-color: var(--md-sys-state-pressed);
+}
+
+/* Dialog folder */
+.folder-dialog {
+  width: min(30rem, calc(100vw - 2rem));
+}
+
+.folder-dialog.is-extract-ready {
+  outline: 2px dashed var(--md-sys-color-primary);
+  outline-offset: 4px;
+}
+
+.folder-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.folder-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.folder-title-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--lacitab-tap-target);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: var(--md-sys-typescale-title-large-size);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+  font-weight: var(--md-sys-typescale-title-large-weight);
+}
+
+.folder-title-input:hover {
+  background-color: var(--md-sys-state-hover);
+}
+
+.folder-title-input:focus {
+  border-color: var(--md-sys-color-outline);
+  background-color: var(--md-sys-color-surface-container-lowest);
+}
+
+.shortcut-grid--folder {
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.folder-dialog__hint {
+  margin: 0;
+  text-align: center;
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Dialog pemilih tujuan (keyboard) */
+.picker-dialog {
+  width: min(24rem, calc(100vw - 2rem));
+}
+
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--lacitab-tap-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  text-align: left;
+}
+
+.picker-item:hover {
+  background-color: var(--md-sys-state-hover);
+}
+
+.picker-item:active {
+  background-color: var(--md-sys-state-pressed);
+}
+
+.picker-item__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Seret dan tumpuk menjadi folder */
+body.is-dragging-item,
+body.is-dragging-item * {
+  user-select: none;
+  cursor: grabbing;
+}
+
+.tile-item.is-dragging {
+  opacity: 0.32;
+}
+
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0.94;
+  box-shadow: var(--md-sys-elevation-3);
+}
+
+.drop-indicator {
+  position: fixed;
+  z-index: 55;
+  width: 3px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.tile-item.is-merge-pending .tile-surface {
+  outline: 2px dashed var(--md-sys-color-outline);
+  outline-offset: 3px;
+}
+
+.tile-item.is-merge-target .tile-surface {
+  background-color: var(--md-sys-color-surface-container-high);
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 4px;
+  transform: scale(1.1);
+}
+
+.tile-item.is-folder-drop-target .tile-surface {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 4px;
+  transform: scale(1.08);
 }
 
 /* Dialog tambah/ubah pintasan */
@@ -553,13 +788,23 @@ input[type="file"] {
 
 @media (prefers-reduced-motion: no-preference) {
   .tile-link,
+  .tile-folder,
   .tile-add,
   .btn,
+  .icon-btn,
   .tile-menu-btn,
-  .tile-menu__item {
+  .tile-menu__item,
+  .picker-item,
+  .folder-title-input {
     transition:
       background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
       opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+  }
+
+  .tile-surface {
+    transition:
+      transform var(--md-sys-motion-duration-base) var(--md-sys-motion-easing-standard),
+      background-color var(--md-sys-motion-duration-base) var(--md-sys-motion-easing-standard);
   }
 }
 
