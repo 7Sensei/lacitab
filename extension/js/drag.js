@@ -6,12 +6,14 @@ const CENTER_INSET_Y = 4;
 export function attachDragController(options) {
   const {
     gridEl,
+    groupBarEl,
     folderDialogEl,
     folderGridEl,
     onReorder,
     onReorderInFolder,
     onCreateFolder,
     onMoveToFolder,
+    onMoveToGroup,
     onExtractFromFolder,
     onDragStart,
   } = options;
@@ -36,8 +38,8 @@ export function attachDragController(options) {
   function clearHighlights() {
     indicator.hidden = true;
     folderDialogEl.classList.remove("is-extract-ready");
-    for (const el of document.querySelectorAll(".is-merge-pending, .is-merge-target, .is-folder-drop-target")) {
-      el.classList.remove("is-merge-pending", "is-merge-target", "is-folder-drop-target");
+    for (const el of document.querySelectorAll(".is-merge-pending, .is-merge-target, .is-folder-drop-target, .is-group-drop-target")) {
+      el.classList.remove("is-merge-pending", "is-merge-target", "is-folder-drop-target", "is-group-drop-target");
     }
   }
 
@@ -161,6 +163,28 @@ export function attachDragController(options) {
     return null;
   }
 
+  function findGroupChipTarget(pointerX, pointerY) {
+    if (!groupBarEl) {
+      return null;
+    }
+    const chips = groupBarEl.querySelectorAll(".group-chip[data-group-id]");
+    for (const chip of chips) {
+      if (chip.getAttribute("aria-pressed") === "true") {
+        continue;
+      }
+      const rect = chip.getBoundingClientRect();
+      if (
+        pointerX >= rect.left &&
+        pointerX <= rect.right &&
+        pointerY >= rect.top &&
+        pointerY <= rect.bottom
+      ) {
+        return { chip, groupId: chip.dataset.groupId };
+      }
+    }
+    return null;
+  }
+
   function updateGhostPosition(pointerX, pointerY) {
     if (!session || !session.ghost) {
       return;
@@ -215,6 +239,17 @@ export function attachDragController(options) {
       } else {
         session.dropAction = null;
       }
+      return;
+    }
+
+    const groupTarget = findGroupChipTarget(pointerX, pointerY);
+    if (groupTarget && typeof onMoveToGroup === "function") {
+      clearMergeTimer();
+      clearHighlights();
+      session.pendingMergeId = null;
+      session.mergeReadyId = null;
+      groupTarget.chip.classList.add("is-group-drop-target");
+      session.dropAction = { mode: "to-group", groupId: groupTarget.groupId };
       return;
     }
 
@@ -351,6 +386,8 @@ export function attachDragController(options) {
       onCreateFolder(finished.draggedId, action.targetId);
     } else if (action.mode === "to-folder") {
       onMoveToFolder(finished.draggedId, action.folderId);
+    } else if (action.mode === "to-group") {
+      onMoveToGroup(finished.draggedId, action.groupId);
     } else if (action.mode === "reorder" && !action.sameSlot) {
       if (finished.folderId) {
         onReorderInFolder(finished.folderId, finished.draggedId, action.targetIndex);

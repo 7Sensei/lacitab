@@ -12,6 +12,52 @@
   <div class="page-shell">
     <main id="mainContent">
       <h1 class="sr-only">LaciTab</h1>
+
+      <form id="searchForm" class="search-form" role="search">
+        <label for="searchInput" class="sr-only">Cari di web</label>
+        <svg class="search-form__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input
+          id="searchInput"
+          class="search-form__input"
+          type="search"
+          autocomplete="off"
+          placeholder="Cari di web"
+        >
+        <button type="submit" class="search-form__submit" aria-label="Cari">
+          <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"/>
+            <path d="m13 6 6 6-6 6"/>
+          </svg>
+        </button>
+      </form>
+
+      <div id="groupBar" class="group-bar">
+        <div class="group-bar__left">
+          <div id="groupChips" class="group-chips" role="group" aria-label="Grup pintasan"></div>
+          <button type="button" id="addGroupBtn" class="icon-btn icon-btn--outlined" aria-label="Tambah grup">
+            <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="appMenuBtn"
+          class="icon-btn icon-btn--menu"
+          aria-label="Menu lainnya"
+          aria-haspopup="menu"
+          aria-expanded="false"
+        >
+          <svg class="btn-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+      </div>
+
       <section id="loadingState" class="state-panel" role="status" aria-live="polite">
         <p class="state-panel__text state-panel__text--compact">Memuat pintasan...</p>
       </section>
@@ -24,12 +70,47 @@
 
       <section id="emptyState" class="state-panel" aria-labelledby="emptyTitle" hidden>
         <h2 id="emptyTitle" class="state-panel__title">Belum ada pintasan</h2>
-        <p class="state-panel__text">Tambah pintasan pertama untuk mulai mengisi tab baru.</p>
-        <button type="button" id="emptyAddBtn" class="btn btn--primary">Tambah pintasan</button>
+        <p class="state-panel__text">Belum ada pintasan. Impor dari Firefox atau tambah sendiri.</p>
+        <div class="state-panel__actions">
+          <button type="button" id="emptyAddBtn" class="btn btn--primary">Tambah pintasan</button>
+          <button type="button" id="emptyImportBtn" class="btn btn--tonal">Impor dari Firefox</button>
+        </div>
       </section>
 
       <ul id="shortcutGrid" class="shortcut-grid" aria-label="Daftar pintasan" hidden></ul>
     </main>
+  </div>
+
+  <div id="appMenu" class="tile-menu tile-menu--wide" role="menu" aria-label="Menu LaciTab" hidden>
+    <button type="button" id="appRenameGroupBtn" class="tile-menu__item" role="menuitem">
+      <span>Ganti nama grup aktif</span>
+    </button>
+    <button type="button" id="appDeleteGroupBtn" class="tile-menu__item tile-menu__item--danger" role="menuitem">
+      <span>Hapus grup aktif</span>
+    </button>
+    <hr class="menu-divider">
+    <button type="button" id="appImportTopSitesBtn" class="tile-menu__item" role="menuitem">
+      <span>Impor pintasan Firefox</span>
+    </button>
+    <button type="button" id="appImportBookmarksBtn" class="tile-menu__item" role="menuitem">
+      <span>Impor bookmark</span>
+    </button>
+    <hr class="menu-divider">
+    <button type="button" id="appExportJsonBtn" class="tile-menu__item" role="menuitem">
+      <span>Ekspor cadangan JSON</span>
+    </button>
+    <button type="button" id="appImportJsonBtn" class="tile-menu__item" role="menuitem">
+      <span>Impor cadangan JSON</span>
+    </button>
+  </div>
+
+  <div id="groupMenu" class="tile-menu" role="menu" aria-label="Opsi grup" hidden>
+    <button type="button" id="groupMenuRenameBtn" class="tile-menu__item" role="menuitem">
+      <span>Ganti nama</span>
+    </button>
+    <button type="button" id="groupMenuDeleteBtn" class="tile-menu__item tile-menu__item--danger" role="menuitem">
+      <span>Hapus grup</span>
+    </button>
   </div>
 
   <div id="tileMenu" class="tile-menu" role="menu" aria-label="Opsi pintasan" hidden>
@@ -53,6 +134,9 @@
     </button>
     <button type="button" id="menuMoveToFolderBtn" class="tile-menu__item" role="menuitem" hidden>
       <span>Masukkan ke folder...</span>
+    </button>
+    <button type="button" id="menuMoveToGroupBtn" class="tile-menu__item" role="menuitem" hidden>
+      <span>Pindahkan ke grup...</span>
     </button>
     <button type="button" id="menuExtractBtn" class="tile-menu__item" role="menuitem" hidden>
       <span>Keluarkan dari folder</span>
@@ -85,6 +169,40 @@
       </div>
       <ul id="folderGrid" class="shortcut-grid shortcut-grid--folder" aria-label="Isi folder"></ul>
       <p class="folder-dialog__hint">Seret pintasan ke luar dialog untuk mengembalikan ke grid.</p>
+    </div>
+  </dialog>
+
+  <dialog id="groupDialog" class="app-dialog picker-dialog" aria-labelledby="groupDialogTitle">
+    <form id="groupForm" class="dialog-form" novalidate>
+      <h2 id="groupDialogTitle" class="dialog-title">Tambah grup</h2>
+      <div class="field">
+        <label class="field__label" for="groupNameInput">Nama grup</label>
+        <input
+          id="groupNameInput"
+          class="field__input"
+          type="text"
+          maxlength="40"
+          autocomplete="off"
+          placeholder="Contoh: Kerja"
+          aria-describedby="groupNameError"
+        >
+        <p id="groupNameError" class="field__error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="cancelGroupBtn" class="btn btn--text">Batal</button>
+        <button type="submit" id="saveGroupBtn" class="btn btn--primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmImportDialog" class="app-dialog picker-dialog" aria-labelledby="confirmImportTitle">
+    <div class="dialog-form">
+      <h2 id="confirmImportTitle" class="dialog-title">Ganti semua data?</h2>
+      <p id="confirmImportMessage" class="dialog-body-text"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancelImportBtn" class="btn btn--text">Batal</button>
+        <button type="button" id="applyImportBtn" class="btn btn--primary">Impor dan ganti</button>
+      </div>
     </div>
   </dialog>
 
@@ -163,6 +281,8 @@
       </div>
     </form>
   </dialog>
+
+  <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
 
   <div id="snackbar" class="snackbar" role="status" aria-live="polite" hidden>
     <span id="snackbarMessage" class="snackbar__message"></span>

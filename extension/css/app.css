@@ -60,7 +60,147 @@ input[type="file"] {
   width: 100%;
   max-width: var(--lacitab-max-width);
   margin-inline: auto;
-  padding: var(--space-10) var(--space-6) var(--space-12);
+  padding: var(--space-8) var(--space-6) var(--space-12);
+}
+
+/* Kotak cari pill */
+.search-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 34rem;
+  min-height: var(--space-12);
+  margin: 0 auto var(--space-6);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.search-form:focus-within {
+  border-color: var(--md-sys-color-primary);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.search-form__icon {
+  flex-shrink: 0;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.search-form__input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--lacitab-tap-target);
+  padding: var(--space-2) 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+}
+
+.search-form__input::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.search-form__input:focus-visible {
+  outline: none;
+}
+
+.search-form__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--lacitab-tap-target);
+  height: var(--lacitab-tap-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: transparent;
+  color: var(--md-sys-color-primary);
+}
+
+.search-form__submit:hover {
+  background-color: var(--md-sys-state-hover);
+}
+
+.search-form__submit:active {
+  background-color: var(--md-sys-state-pressed);
+}
+
+/* Bar grup dan menu */
+.group-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-8);
+}
+
+.group-bar__left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.group-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-block: var(--space-1);
+}
+
+.group-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--lacitab-tap-target);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: inherit;
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  white-space: nowrap;
+}
+
+.group-chip:hover {
+  background-color: var(--md-sys-state-hover);
+  color: var(--md-sys-color-on-surface);
+}
+
+.group-chip:active {
+  background-color: var(--md-sys-state-pressed);
+}
+
+.group-chip[aria-pressed="true"] {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--md-sys-color-secondary);
+  font-weight: 600;
+}
+
+.group-chip.is-group-drop-target {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-color: var(--md-sys-color-primary);
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 
 /* Tombol MD3 (pill) */
@@ -171,6 +311,13 @@ input[type="file"] {
 
 .state-panel__text--compact {
   margin-bottom: 0;
+}
+
+.state-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
 }
 
 /* Grid pintasan */
@@ -373,13 +520,23 @@ input[type="file"] {
 .tile-menu {
   position: fixed;
   z-index: 40;
-  min-width: 10rem;
+  min-width: 11rem;
   padding: var(--space-1) 0;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-small);
   background-color: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
   box-shadow: var(--md-sys-elevation-2);
+}
+
+.tile-menu--wide {
+  min-width: 14rem;
+}
+
+.menu-divider {
+  border: 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  margin: var(--space-1) 0;
 }
 
 .tile-menu__item {
@@ -436,6 +593,22 @@ input[type="file"] {
 
 .icon-btn:active {
   background-color: var(--md-sys-state-pressed);
+}
+
+.icon-btn--outlined {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+.icon-btn--menu {
+  color: var(--md-sys-color-on-surface);
+}
+
+.dialog-body-text {
+  margin: 0;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 /* Dialog folder */
@@ -792,6 +965,8 @@ body.is-dragging-item * {
   .tile-add,
   .btn,
   .icon-btn,
+  .search-form__submit,
+  .group-chip,
   .tile-menu-btn,
   .tile-menu__item,
   .picker-item,
@@ -811,6 +986,14 @@ body.is-dragging-item * {
 @media (max-width: 480px) {
   .page-shell {
     padding: var(--space-6) var(--space-4) var(--space-10);
+  }
+
+  .search-form {
+    margin-bottom: var(--space-4);
+  }
+
+  .group-bar {
+    margin-bottom: var(--space-6);
   }
 
   .shortcut-grid {

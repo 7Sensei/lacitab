@@ -1,0 +1,10 @@
+{
+  "name": "lacitab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Add-on Firefox halaman tab baru dengan pintasan, folder, dan grup yang tersimpan lokal.",
+  "scripts": {
+    "dev": "npx web-ext run -s extension --firefox-profile .ff-profile --profile-create-if-missing --keep-profile-changes --pref extensions.webextensions.keepStorageOnUninstall=true --pref extensions.webextensions.keepUuidOnUninstall=true",
+    "lint": "npx web-ext lint -s extension"
+  }
+}

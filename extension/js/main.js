@@ -1,6 +1,9 @@
 import {
+  addGroup,
   addLink,
+  addLinksBatch,
   createFolderFromLinks,
+  deleteGroup,
   deleteItem,
   dissolveFolder,
   extractLinkFromFolder,
@@ -9,29 +12,59 @@ import {
   getFolders,
   isSafeRasterDataUrl,
   loadState,
+  moveItemToGroup,
   moveLinkToFolder,
   normalizeHttpUrl,
   renameFolder,
+  renameGroup,
   reorderInFolder,
   reorderItem,
+  replaceAllState,
   resizeIconFile,
-  restoreGroupItems,
+  restoreStateSnapshot,
+  setActiveGroup,
   updateLink,
 } from "./store.js";
 import { createMiniIcon, getInitialLetter, renderGrid } from "./grid.js";
 import { createFolderController } from "./folder.js";
 import { attachDragController } from "./drag.js";
+import {
+  downloadBackupJson,
+  fetchFirefoxBookmarks,
+  fetchFirefoxTopSites,
+  parseAndValidateBackupFile,
+} from "./import.js";
 
 const SNACKBAR_DURATION_MS = 8000;
 
 const elements = {
+  searchForm: document.getElementById("searchForm"),
+  searchInput: document.getElementById("searchInput"),
+  groupBar: document.getElementById("groupBar"),
+  groupChips: document.getElementById("groupChips"),
+  addGroupBtn: document.getElementById("addGroupBtn"),
+  appMenuBtn: document.getElementById("appMenuBtn"),
+
   emptyAddBtn: document.getElementById("emptyAddBtn"),
+  emptyImportBtn: document.getElementById("emptyImportBtn"),
   retryBtn: document.getElementById("retryBtn"),
   loadingState: document.getElementById("loadingState"),
   errorState: document.getElementById("errorState"),
   errorMessage: document.getElementById("errorMessage"),
   emptyState: document.getElementById("emptyState"),
   shortcutGrid: document.getElementById("shortcutGrid"),
+
+  appMenu: document.getElementById("appMenu"),
+  appRenameGroupBtn: document.getElementById("appRenameGroupBtn"),
+  appDeleteGroupBtn: document.getElementById("appDeleteGroupBtn"),
+  appImportTopSitesBtn: document.getElementById("appImportTopSitesBtn"),
+  appImportBookmarksBtn: document.getElementById("appImportBookmarksBtn"),
+  appExportJsonBtn: document.getElementById("appExportJsonBtn"),
+  appImportJsonBtn: document.getElementById("appImportJsonBtn"),
+
+  groupMenu: document.getElementById("groupMenu"),
+  groupMenuRenameBtn: document.getElementById("groupMenuRenameBtn"),
+  groupMenuDeleteBtn: document.getElementById("groupMenuDeleteBtn"),
 
   tileMenu: document.getElementById("tileMenu"),
   menuOpenFolderBtn: document.getElementById("menuOpenFolderBtn"),
@@ -41,6 +74,7 @@ const elements = {
   menuMoveRightBtn: document.getElementById("menuMoveRightBtn"),
   menuCreateFolderBtn: document.getElementById("menuCreateFolderBtn"),
   menuMoveToFolderBtn: document.getElementById("menuMoveToFolderBtn"),
+  menuMoveToGroupBtn: document.getElementById("menuMoveToGroupBtn"),
   menuExtractBtn: document.getElementById("menuExtractBtn"),
   menuDissolveFolderBtn: document.getElementById("menuDissolveFolderBtn"),
   menuDeleteBtn: document.getElementById("menuDeleteBtn"),
@@ -49,6 +83,19 @@ const elements = {
   folderTitleInput: document.getElementById("folderTitleInput"),
   folderGrid: document.getElementById("folderGrid"),
   closeFolderBtn: document.getElementById("closeFolderBtn"),
+
+  groupDialog: document.getElementById("groupDialog"),
+  groupDialogTitle: document.getElementById("groupDialogTitle"),
+  groupForm: document.getElementById("groupForm"),
+  groupNameInput: document.getElementById("groupNameInput"),
+  groupNameError: document.getElementById("groupNameError"),
+  cancelGroupBtn: document.getElementById("cancelGroupBtn"),
+  saveGroupBtn: document.getElementById("saveGroupBtn"),
+
+  confirmImportDialog: document.getElementById("confirmImportDialog"),
+  confirmImportMessage: document.getElementById("confirmImportMessage"),
+  cancelImportBtn: document.getElementById("cancelImportBtn"),
+  applyImportBtn: document.getElementById("applyImportBtn"),
 
   pickerDialog: document.getElementById("pickerDialog"),
   pickerTitle: document.getElementById("pickerTitle"),
@@ -70,6 +117,8 @@ const elements = {
   cancelDialogBtn: document.getElementById("cancelDialogBtn"),
   saveDialogBtn: document.getElementById("saveDialogBtn"),
 
+  backupFileInput: document.getElementById("backupFileInput"),
+
   snackbar: document.getElementById("snackbar"),
   snackbarMessage: document.getElementById("snackbarMessage"),
   snackbarUndoBtn: document.getElementById("snackbarUndoBtn"),
@@ -78,10 +127,15 @@ const elements = {
 let appState = null;
 let activeMenuContext = null;
 let activeMenuTrigger = null;
+let activeGroupMenuId = null;
+let activeGroupMenuTrigger = null;
 let editingItemId = null;
+let editingGroupId = null;
 let draftIconDataUrl = null;
 let dialogReturnFocus = null;
+let groupDialogReturnFocus = null;
 let pickerReturnFocus = null;
+let pendingImportState = null;
 let lastUndoSnapshot = null;
 let snackbarTimerId = null;
 let snackbarPaused = false;
@@ -142,6 +196,22 @@ function mountInTopLayer(element) {
   }
 }
 
+function positionMenu(menuEl, point) {
+  menuEl.hidden = false;
+  menuEl.style.left = "0px";
+  menuEl.style.top = "0px";
+
+  const rect = menuEl.getBoundingClientRect();
+  const margin = 8;
+  const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
+  const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
+  const left = Math.min(Math.max(margin, point.x - rect.width), maxLeft);
+  const top = Math.min(Math.max(margin, point.y), maxTop);
+
+  menuEl.style.left = `${left}px`;
+  menuEl.style.top = `${top}px`;
+}
+
 function renderIconPreview() {
   elements.iconPreview.replaceChildren();
   if (isSafeRasterDataUrl(draftIconDataUrl)) {
@@ -163,6 +233,38 @@ function renderIconPreview() {
   elements.clearIconBtn.hidden = true;
 }
 
+function renderGroupChips() {
+  const fragment = document.createDocumentFragment();
+  for (const group of appState.groups) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "group-chip";
+    btn.dataset.groupId = group.id;
+    btn.setAttribute("aria-pressed", String(group.id === appState.activeGroupId));
+    btn.textContent = group.name;
+
+    btn.addEventListener("click", async () => {
+      if (group.id === appState.activeGroupId) {
+        return;
+      }
+      try {
+        appState = await setActiveGroup(appState, group.id);
+        renderView();
+      } catch {
+        showMessageSnackbar("Gagal berpindah grup.");
+      }
+    });
+
+    btn.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      openGroupMenu(group.id, { x: event.clientX, y: event.clientY }, btn);
+    });
+
+    fragment.appendChild(btn);
+  }
+  elements.groupChips.replaceChildren(fragment);
+}
+
 function syncOpenFolder() {
   if (!folderController.isOpen()) {
     return;
@@ -179,6 +281,7 @@ function syncOpenFolder() {
 }
 
 function renderView() {
+  renderGroupChips();
   const group = getActiveGroup(appState);
 
   elements.loadingState.hidden = true;
@@ -225,23 +328,67 @@ function focusTileById(itemId, selector = ".tile-menu-btn") {
   }
 }
 
-function getAllMenuButtons() {
-  return [
-    elements.menuOpenFolderBtn,
-    elements.menuRenameFolderBtn,
-    elements.menuEditBtn,
-    elements.menuMoveLeftBtn,
-    elements.menuMoveRightBtn,
-    elements.menuCreateFolderBtn,
-    elements.menuMoveToFolderBtn,
-    elements.menuExtractBtn,
-    elements.menuDissolveFolderBtn,
-    elements.menuDeleteBtn,
-  ];
+function getNavigableButtons(menuEl) {
+  return Array.from(menuEl.querySelectorAll('[role="menuitem"]')).filter(
+    (btn) => !btn.hidden && !btn.disabled
+  );
 }
 
-function getNavigableMenuButtons() {
-  return getAllMenuButtons().filter((btn) => !btn.hidden && !btn.disabled);
+function closeAllMenus(restoreFocus = false) {
+  closeTileMenu(restoreFocus);
+  closeAppMenu(restoreFocus);
+  closeGroupMenu(restoreFocus);
+}
+
+function closeAppMenu(restoreFocus = false) {
+  if (elements.appMenu.hidden) {
+    return;
+  }
+  elements.appMenu.hidden = true;
+  elements.appMenuBtn.setAttribute("aria-expanded", "false");
+  if (restoreFocus && elements.appMenuBtn.isConnected) {
+    elements.appMenuBtn.focus();
+  }
+}
+
+function openAppMenu() {
+  const wasOpen = !elements.appMenu.hidden;
+  closeAllMenus(false);
+  if (wasOpen) {
+    return;
+  }
+  elements.appDeleteGroupBtn.disabled = appState.groups.length <= 1;
+  elements.appMenuBtn.setAttribute("aria-expanded", "true");
+  const rect = elements.appMenuBtn.getBoundingClientRect();
+  positionMenu(elements.appMenu, { x: rect.right, y: rect.bottom + 4 });
+  const first = getNavigableButtons(elements.appMenu)[0];
+  if (first) {
+    first.focus();
+  }
+}
+
+function closeGroupMenu(restoreFocus = false) {
+  if (elements.groupMenu.hidden) {
+    return;
+  }
+  elements.groupMenu.hidden = true;
+  if (restoreFocus && activeGroupMenuTrigger && activeGroupMenuTrigger.isConnected) {
+    activeGroupMenuTrigger.focus();
+  }
+  activeGroupMenuId = null;
+  activeGroupMenuTrigger = null;
+}
+
+function openGroupMenu(groupId, point, triggerEl) {
+  closeAllMenus(false);
+  activeGroupMenuId = groupId;
+  activeGroupMenuTrigger = triggerEl;
+  elements.groupMenuDeleteBtn.disabled = appState.groups.length <= 1;
+  positionMenu(elements.groupMenu, point);
+  const first = getNavigableButtons(elements.groupMenu)[0];
+  if (first) {
+    first.focus();
+  }
 }
 
 function closeTileMenu(restoreFocus = false) {
@@ -266,15 +413,17 @@ function configureMenuItems(item, folderId) {
   const location = findItemLocation(appState, item.id);
   const isFolder = item.type === "folder";
   const inFolder = folderId !== null;
-  const listLength = inFolder && location && location.folder
-    ? location.folder.items.length
-    : getActiveGroup(appState).items.length;
+  const listLength =
+    inFolder && location && location.folder
+      ? location.folder.items.length
+      : getActiveGroup(appState).items.length;
   const index = location ? location.index : 0;
 
   const otherTopLinks = getActiveGroup(appState).items.filter(
     (entry) => entry.type === "link" && entry.id !== item.id
   );
   const availableFolders = getFolders(appState).filter((folder) => folder.id !== folderId);
+  const hasOtherGroups = appState.groups.length > 1;
 
   elements.menuOpenFolderBtn.hidden = !isFolder;
   elements.menuRenameFolderBtn.hidden = !isFolder;
@@ -285,11 +434,15 @@ function configureMenuItems(item, folderId) {
   elements.menuMoveRightBtn.disabled = index >= listLength - 1;
   elements.menuCreateFolderBtn.hidden = isFolder || inFolder || otherTopLinks.length === 0;
   elements.menuMoveToFolderBtn.hidden = isFolder || availableFolders.length === 0;
+  elements.menuMoveToGroupBtn.hidden = !hasOtherGroups;
   elements.menuExtractBtn.hidden = isFolder || !inFolder;
   elements.menuDissolveFolderBtn.hidden = !isFolder;
   elements.menuDeleteBtn.hidden = false;
   elements.menuDeleteBtn.querySelector("span").textContent = isFolder ? "Hapus folder" : "Hapus";
-  elements.tileMenu.setAttribute("aria-label", isFolder ? `Opsi folder ${item.title}` : `Opsi pintasan ${item.title}`);
+  elements.tileMenu.setAttribute(
+    "aria-label",
+    isFolder ? `Opsi folder ${item.title}` : `Opsi pintasan ${item.title}`
+  );
 }
 
 function openTileMenu(item, point, triggerEl, folderId = null) {
@@ -297,7 +450,7 @@ function openTileMenu(item, point, triggerEl, folderId = null) {
     closeTileMenu(false);
     return;
   }
-  closeTileMenu(false);
+  closeAllMenus(false);
 
   activeMenuContext = { item, folderId };
   activeMenuTrigger = triggerEl;
@@ -307,23 +460,9 @@ function openTileMenu(item, point, triggerEl, folderId = null) {
 
   configureMenuItems(item, folderId);
   mountInTopLayer(elements.tileMenu);
+  positionMenu(elements.tileMenu, point);
 
-  const menu = elements.tileMenu;
-  menu.hidden = false;
-  menu.style.left = "0px";
-  menu.style.top = "0px";
-
-  const rect = menu.getBoundingClientRect();
-  const margin = 8;
-  const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
-  const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
-  const left = Math.min(Math.max(margin, point.x - rect.width), maxLeft);
-  const top = Math.min(Math.max(margin, point.y), maxTop);
-
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-
-  const first = getNavigableMenuButtons()[0];
+  const first = getNavigableButtons(elements.tileMenu)[0];
   if (first) {
     first.focus();
   }
@@ -340,7 +479,7 @@ function openPickerDialog(title, entries, triggerEl, onSelect) {
     btn.type = "button";
     btn.className = "picker-item";
 
-    if (entry.type === "folder") {
+    if (entry.type === "folder" || entry.isGroup) {
       const iconBox = document.createElement("span");
       iconBox.className = "folder-mini folder-mini--initial";
       iconBox.setAttribute("aria-hidden", "true");
@@ -376,8 +515,20 @@ function openPickerDialog(title, entries, triggerEl, onSelect) {
   }
 }
 
+function openGroupDialog(group, triggerEl) {
+  closeAllMenus(false);
+  groupDialogReturnFocus = triggerEl || document.activeElement;
+  editingGroupId = group ? group.id : null;
+  elements.groupDialogTitle.textContent = group ? "Ganti nama grup" : "Tambah grup";
+  elements.groupNameInput.value = group ? group.name : "";
+  setFieldError(elements.groupNameInput, elements.groupNameError, "");
+  elements.groupDialog.showModal();
+  elements.groupNameInput.focus();
+  elements.groupNameInput.select();
+}
+
 function openAddDialog(triggerEl) {
-  closeTileMenu(false);
+  closeAllMenus(false);
   editingItemId = null;
   draftIconDataUrl = null;
   dialogReturnFocus = triggerEl || document.activeElement;
@@ -392,7 +543,7 @@ function openAddDialog(triggerEl) {
 }
 
 function openEditDialog(item, triggerEl) {
-  closeTileMenu(false);
+  closeAllMenus(false);
   editingItemId = item.id;
   draftIconDataUrl = isSafeRasterDataUrl(item.icon) ? item.icon : null;
   dialogReturnFocus = triggerEl || document.activeElement;
@@ -447,6 +598,10 @@ function showUndoSnackbar(message, snapshot) {
   scheduleSnackbarHide();
 }
 
+function showMessageSnackbar(message) {
+  showUndoSnackbar(message, null);
+}
+
 async function handleDelete(item) {
   closeTileMenu(false);
   try {
@@ -461,7 +616,8 @@ async function handleDelete(item) {
     }
     renderView();
     if (result.snapshot) {
-      const label = item.type === "folder" ? `Folder "${item.title}" dihapus.` : `"${item.title}" dihapus.`;
+      const label =
+        item.type === "folder" ? `Folder "${item.title}" dihapus.` : `"${item.title}" dihapus.`;
       showUndoSnackbar(label, result.snapshot);
     }
     const focusScope = folderController.isOpen() ? elements.folderGrid : elements.shortcutGrid;
@@ -475,6 +631,30 @@ async function handleDelete(item) {
   }
 }
 
+async function handleDeleteGroup(groupId) {
+  closeAllMenus(false);
+  try {
+    const result = await deleteGroup(appState, groupId);
+    if (!result.deletedGroup) {
+      return;
+    }
+    appState = result.state;
+    if (folderController.isOpen()) {
+      folderController.close();
+    }
+    renderView();
+    showUndoSnackbar(`Grup "${result.deletedGroup.name}" dihapus.`, result.snapshot);
+    const activeChip = elements.groupChips.querySelector('.group-chip[aria-pressed="true"]');
+    if (activeChip) {
+      activeChip.focus();
+    }
+  } catch (error) {
+    showErrorState(
+      `Gagal menghapus grup. ${error instanceof Error ? error.message : ""}`.trim()
+    );
+  }
+}
+
 async function handleUndo() {
   if (!lastUndoSnapshot) {
     hideSnackbar();
@@ -483,11 +663,14 @@ async function handleUndo() {
   const snapshot = lastUndoSnapshot;
   hideSnackbar();
   try {
-    appState = await restoreGroupItems(appState, snapshot);
-    renderView();
+    const restored = await restoreStateSnapshot(snapshot);
+    if (restored) {
+      appState = restored;
+      renderView();
+    }
   } catch (error) {
     showErrorState(
-      `Gagal mengurungkan penghapusan. ${error instanceof Error ? error.message : ""}`.trim()
+      `Gagal mengurungkan perubahan. ${error instanceof Error ? error.message : ""}`.trim()
     );
   }
 }
@@ -522,15 +705,15 @@ async function handleCreateFolder(sourceId, targetId, openAfter = false) {
     renderView();
     if (result.folder && openAfter) {
       const escaped = CSS.escape(result.folder.id);
-      const trigger = elements.shortcutGrid.querySelector(`.tile-item[data-id="${escaped}"] .tile-folder`);
+      const trigger = elements.shortcutGrid.querySelector(
+        `.tile-item[data-id="${escaped}"] .tile-folder`
+      );
       folderController.open(result.folder, trigger, true);
     } else if (result.folder) {
       focusTileById(result.folder.id, ".tile-folder");
     }
   } catch (error) {
-    showErrorState(
-      `Gagal membuat folder. ${error instanceof Error ? error.message : ""}`.trim()
-    );
+    showErrorState(`Gagal membuat folder. ${error instanceof Error ? error.message : ""}`.trim());
   }
 }
 
@@ -542,6 +725,25 @@ async function handleMoveToFolder(linkId, folderId) {
   } catch (error) {
     showErrorState(
       `Gagal memindahkan pintasan ke folder. ${error instanceof Error ? error.message : ""}`.trim()
+    );
+  }
+}
+
+async function handleMoveToGroup(itemId, targetGroupId) {
+  try {
+    const result = await moveItemToGroup(appState, itemId, targetGroupId);
+    if (!result.moved) {
+      return;
+    }
+    appState = result.state;
+    if (folderController.isOpen()) {
+      syncOpenFolder();
+    }
+    renderView();
+    showMessageSnackbar(`Dipindahkan ke grup "${result.targetGroupName}".`);
+  } catch (error) {
+    showErrorState(
+      `Gagal memindahkan ke grup. ${error instanceof Error ? error.message : ""}`.trim()
     );
   }
 }
@@ -582,9 +784,128 @@ async function handleDissolveFolder(folder) {
       focusTileById(firstChildId, ".tile-link");
     }
   } catch (error) {
-    showErrorState(
-      `Gagal membubarkan folder. ${error instanceof Error ? error.message : ""}`.trim()
-    );
+    showErrorState(`Gagal membubarkan folder. ${error instanceof Error ? error.message : ""}`.trim());
+  }
+}
+
+async function handleImportTopSites() {
+  closeAllMenus(false);
+  try {
+    const entries = await fetchFirefoxTopSites();
+    if (entries.length === 0) {
+      showMessageSnackbar("Tidak ada pintasan Firefox yang ditemukan.");
+      return;
+    }
+    const result = await addLinksBatch(appState, entries);
+    if (result.addedCount === 0) {
+      showMessageSnackbar("Semua pintasan Firefox sudah ada di grup ini.");
+      return;
+    }
+    appState = result.state;
+    renderView();
+    showUndoSnackbar(`${result.addedCount} pintasan diimpor dari Firefox.`, result.snapshot);
+  } catch {
+    showMessageSnackbar("Gagal membaca pintasan dari Firefox.");
+  }
+}
+
+async function handleImportBookmarksAfterPermission() {
+  try {
+    const entries = await fetchFirefoxBookmarks();
+    if (entries.length === 0) {
+      showMessageSnackbar("Tidak ada bookmark http/https yang ditemukan.");
+      return;
+    }
+    const result = await addLinksBatch(appState, entries);
+    if (result.addedCount === 0) {
+      showMessageSnackbar("Semua bookmark sudah ada di grup ini.");
+      return;
+    }
+    appState = result.state;
+    renderView();
+    showUndoSnackbar(`${result.addedCount} pintasan diimpor dari bookmark.`, result.snapshot);
+  } catch {
+    showMessageSnackbar("Gagal membaca bookmark Firefox.");
+  }
+}
+
+async function handleBackupFilePicked() {
+  const file = elements.backupFileInput.files && elements.backupFileInput.files[0];
+  elements.backupFileInput.value = "";
+  if (!file) {
+    return;
+  }
+
+  const check = await parseAndValidateBackupFile(file);
+  if (!check.ok) {
+    showMessageSnackbar(`Impor batal: ${check.error}`);
+    return;
+  }
+
+  pendingImportState = check.state;
+  const { groups, folders, links } = check.stats;
+  elements.confirmImportMessage.textContent = `Cadangan berisi ${groups} grup, ${folders} folder, dan ${links} pintasan. Data saat ini akan diganti seluruhnya.`;
+  elements.confirmImportDialog.showModal();
+  elements.cancelImportBtn.focus();
+}
+
+async function handleApplyImport() {
+  if (!pendingImportState) {
+    elements.confirmImportDialog.close();
+    return;
+  }
+  const toApply = pendingImportState;
+  pendingImportState = null;
+  elements.confirmImportDialog.close();
+
+  try {
+    appState = await replaceAllState(toApply);
+    if (folderController.isOpen()) {
+      folderController.close();
+    }
+    renderView();
+    showMessageSnackbar("Cadangan berhasil diimpor.");
+  } catch {
+    showMessageSnackbar("Gagal menyimpan data hasil impor.");
+  }
+}
+
+async function handleGroupFormSubmit(event) {
+  event.preventDefault();
+  setFieldError(elements.groupNameInput, elements.groupNameError, "");
+  const name = elements.groupNameInput.value.trim();
+  if (!name) {
+    setFieldError(elements.groupNameInput, elements.groupNameError, "Nama grup wajib diisi.");
+    elements.groupNameInput.focus();
+    return;
+  }
+
+  try {
+    if (editingGroupId) {
+      const result = await renameGroup(appState, editingGroupId, name);
+      appState = result.state;
+    } else {
+      const result = await addGroup(appState, name);
+      appState = result.state;
+    }
+    elements.groupDialog.close();
+    renderView();
+  } catch {
+    setFieldError(elements.groupNameInput, elements.groupNameError, "Gagal menyimpan grup.");
+  }
+}
+
+async function handleSearchSubmit(event) {
+  event.preventDefault();
+  const query = elements.searchInput.value.trim();
+  if (!query) {
+    elements.searchInput.focus();
+    return;
+  }
+  try {
+    await browser.search.search({ query, disposition: "CURRENT_TAB" });
+  } catch {
+    showMessageSnackbar("Gagal membuka pencarian dengan mesin pencari default.");
   }
 }
 
@@ -664,6 +985,46 @@ async function handleFormSubmit(event) {
   }
 }
 
+function attachMenuKeyHandlers(menuEl, onClose) {
+  menuEl.addEventListener("keydown", (event) => {
+    const items = getNavigableButtons(menuEl);
+    if (items.length === 0) {
+      return;
+    }
+    const currentIndex = items.indexOf(document.activeElement);
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose(true);
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(currentIndex + 1 + items.length) % items.length].focus();
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(currentIndex - 1 + items.length) % items.length].focus();
+      return;
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      items[0].focus();
+      return;
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1].focus();
+      return;
+    }
+    if (event.key === "Tab") {
+      onClose(false);
+    }
+  });
+}
+
 async function init() {
   elements.loadingState.hidden = false;
   elements.errorState.hidden = true;
@@ -680,15 +1041,18 @@ async function init() {
 
 attachDragController({
   gridEl: elements.shortcutGrid,
+  groupBarEl: elements.groupBar,
   folderDialogEl: elements.folderDialog,
   folderGridEl: elements.folderGrid,
-  onDragStart: () => closeTileMenu(false),
+  onDragStart: () => closeAllMenus(false),
   onReorder: async (draggedId, targetIndex) => {
     try {
       appState = await reorderItem(appState, draggedId, targetIndex);
       renderView();
     } catch (error) {
-      showErrorState(`Gagal mengurutkan pintasan. ${error instanceof Error ? error.message : ""}`.trim());
+      showErrorState(
+        `Gagal mengurutkan pintasan. ${error instanceof Error ? error.message : ""}`.trim()
+      );
     }
   },
   onReorderInFolder: async (folderId, draggedId, targetIndex) => {
@@ -696,16 +1060,77 @@ attachDragController({
       appState = await reorderInFolder(appState, folderId, draggedId, targetIndex);
       renderView();
     } catch (error) {
-      showErrorState(`Gagal mengurutkan isi folder. ${error instanceof Error ? error.message : ""}`.trim());
+      showErrorState(
+        `Gagal mengurutkan isi folder. ${error instanceof Error ? error.message : ""}`.trim()
+      );
     }
   },
   onCreateFolder: (sourceId, targetId) => handleCreateFolder(sourceId, targetId, false),
   onMoveToFolder: handleMoveToFolder,
+  onMoveToGroup: handleMoveToGroup,
   onExtractFromFolder: handleExtractFromFolder,
 });
 
+elements.searchForm.addEventListener("submit", handleSearchSubmit);
+elements.addGroupBtn.addEventListener("click", () => openGroupDialog(null, elements.addGroupBtn));
+elements.appMenuBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  openAppMenu();
+});
+
 elements.emptyAddBtn.addEventListener("click", () => openAddDialog(elements.emptyAddBtn));
+elements.emptyImportBtn.addEventListener("click", handleImportTopSites);
 elements.retryBtn.addEventListener("click", init);
+
+elements.appRenameGroupBtn.addEventListener("click", () => {
+  openGroupDialog(getActiveGroup(appState), elements.appMenuBtn);
+});
+elements.appDeleteGroupBtn.addEventListener("click", () => {
+  handleDeleteGroup(getActiveGroup(appState).id);
+});
+elements.appImportTopSitesBtn.addEventListener("click", handleImportTopSites);
+elements.appImportBookmarksBtn.addEventListener("click", () => {
+  // Request permission synchronously inside the click handler to keep the user gesture.
+  const request = browser.permissions.request({ permissions: ["bookmarks"] });
+  closeAppMenu(false);
+  request
+    .then((granted) => {
+      if (!granted) {
+        showMessageSnackbar("Izin bookmark tidak diberikan.");
+        return;
+      }
+      return handleImportBookmarksAfterPermission();
+    })
+    .catch(() => {
+      showMessageSnackbar("Gagal meminta izin bookmark.");
+    });
+});
+elements.appExportJsonBtn.addEventListener("click", () => {
+  closeAppMenu(false);
+  try {
+    const filename = downloadBackupJson(appState);
+    showMessageSnackbar(`Cadangan diekspor: ${filename}.`);
+  } catch {
+    showMessageSnackbar("Gagal mengekspor cadangan JSON.");
+  }
+});
+elements.appImportJsonBtn.addEventListener("click", () => {
+  closeAppMenu(false);
+  elements.backupFileInput.click();
+});
+elements.backupFileInput.addEventListener("change", handleBackupFilePicked);
+
+elements.groupMenuRenameBtn.addEventListener("click", () => {
+  const group = appState.groups.find((g) => g.id === activeGroupMenuId);
+  if (group) {
+    openGroupDialog(group, activeGroupMenuTrigger);
+  }
+});
+elements.groupMenuDeleteBtn.addEventListener("click", () => {
+  if (activeGroupMenuId) {
+    handleDeleteGroup(activeGroupMenuId);
+  }
+});
 
 elements.menuOpenFolderBtn.addEventListener("click", () => {
   if (activeMenuContext && activeMenuContext.item.type === "folder") {
@@ -772,6 +1197,21 @@ elements.menuMoveToFolderBtn.addEventListener("click", () => {
   );
 });
 
+elements.menuMoveToGroupBtn.addEventListener("click", () => {
+  if (!activeMenuContext) {
+    return;
+  }
+  const targetItem = activeMenuContext.item;
+  const trigger = activeMenuTrigger;
+  closeTileMenu(false);
+  const otherGroups = appState.groups
+    .filter((group) => group.id !== appState.activeGroupId)
+    .map((group) => ({ id: group.id, title: group.name, isGroup: true }));
+  openPickerDialog("Pindahkan ke grup", otherGroups, trigger, (group) =>
+    handleMoveToGroup(targetItem.id, group.id)
+  );
+});
+
 elements.menuExtractBtn.addEventListener("click", () => {
   if (activeMenuContext && activeMenuContext.folderId) {
     const { item, folderId } = activeMenuContext;
@@ -792,52 +1232,57 @@ elements.menuDeleteBtn.addEventListener("click", () => {
   }
 });
 
-elements.tileMenu.addEventListener("keydown", (event) => {
-  const items = getNavigableMenuButtons();
-  if (items.length === 0) {
-    return;
-  }
-  const currentIndex = items.indexOf(document.activeElement);
-
-  if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopPropagation();
-    closeTileMenu(true);
-    return;
-  }
-  if (event.key === "ArrowDown") {
-    event.preventDefault();
-    items[(currentIndex + 1 + items.length) % items.length].focus();
-    return;
-  }
-  if (event.key === "ArrowUp") {
-    event.preventDefault();
-    items[(currentIndex - 1 + items.length) % items.length].focus();
-    return;
-  }
-  if (event.key === "Home") {
-    event.preventDefault();
-    items[0].focus();
-    return;
-  }
-  if (event.key === "End") {
-    event.preventDefault();
-    items[items.length - 1].focus();
-    return;
-  }
-  if (event.key === "Tab") {
-    closeTileMenu(false);
-  }
-});
+attachMenuKeyHandlers(elements.tileMenu, closeTileMenu);
+attachMenuKeyHandlers(elements.appMenu, closeAppMenu);
+attachMenuKeyHandlers(elements.groupMenu, closeGroupMenu);
 
 document.addEventListener("click", (event) => {
   if (!elements.tileMenu.hidden && !elements.tileMenu.contains(event.target)) {
     closeTileMenu(false);
   }
+  if (
+    !elements.appMenu.hidden &&
+    !elements.appMenu.contains(event.target) &&
+    !elements.appMenuBtn.contains(event.target)
+  ) {
+    closeAppMenu(false);
+  }
+  if (!elements.groupMenu.hidden && !elements.groupMenu.contains(event.target)) {
+    closeGroupMenu(false);
+  }
 });
 
-window.addEventListener("resize", () => closeTileMenu(false));
-window.addEventListener("scroll", () => closeTileMenu(false), { passive: true });
+window.addEventListener("resize", () => closeAllMenus(false));
+window.addEventListener("scroll", () => closeAllMenus(false), { passive: true });
+
+elements.groupForm.addEventListener("submit", handleGroupFormSubmit);
+elements.groupNameInput.addEventListener("input", () => {
+  setFieldError(elements.groupNameInput, elements.groupNameError, "");
+});
+elements.cancelGroupBtn.addEventListener("click", () => elements.groupDialog.close());
+elements.groupDialog.addEventListener("click", (event) => {
+  if (event.target === elements.groupDialog) {
+    elements.groupDialog.close();
+  }
+});
+elements.groupDialog.addEventListener("close", () => {
+  if (groupDialogReturnFocus && groupDialogReturnFocus.isConnected) {
+    groupDialogReturnFocus.focus();
+  }
+  groupDialogReturnFocus = null;
+});
+
+elements.cancelImportBtn.addEventListener("click", () => {
+  pendingImportState = null;
+  elements.confirmImportDialog.close();
+});
+elements.applyImportBtn.addEventListener("click", handleApplyImport);
+elements.confirmImportDialog.addEventListener("click", (event) => {
+  if (event.target === elements.confirmImportDialog) {
+    pendingImportState = null;
+    elements.confirmImportDialog.close();
+  }
+});
 
 elements.cancelPickerBtn.addEventListener("click", () => elements.pickerDialog.close());
 elements.pickerDialog.addEventListener("click", (event) => {
