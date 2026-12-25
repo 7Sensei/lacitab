@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "LaciTab",
+  "version": "0.1.0",
+  "description": "Halaman tab baru tanpa batas baris dengan pintasan, folder, dan grup yang tersimpan lokal.",
+  "icons": {
+    "48": "icons/lacitab.svg",
+    "96": "icons/lacitab.svg"
+  },
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "chrome_settings_overrides": {
+    "homepage": "newtab.html"
+  },
+  "permissions": [
+    "storage",
+    "topSites",
+    "search"
+  ],
+  "optional_permissions": [
+    "bookmarks"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "lacitab@ganti-nama.local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}
