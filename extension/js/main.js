@@ -34,10 +34,23 @@ import {
   fetchFirefoxTopSites,
   parseAndValidateBackupFile,
 } from "./import.js";
+import {
+  DEFAULT_APPEARANCE,
+  applyAppearance,
+  applyWallpaper,
+  loadAppearance,
+  loadWallpaper,
+  removeWallpaper,
+  resizeWallpaperFile,
+  saveAppearance,
+  saveWallpaper,
+} from "./theme.js";
 
 const SNACKBAR_DURATION_MS = 8000;
 
 const elements = {
+  wallpaperLayer: document.getElementById("wallpaperLayer"),
+  wallpaperImage: document.getElementById("wallpaperImage"),
   searchForm: document.getElementById("searchForm"),
   searchInput: document.getElementById("searchInput"),
   groupBar: document.getElementById("groupBar"),
@@ -55,6 +68,7 @@ const elements = {
   shortcutGrid: document.getElementById("shortcutGrid"),
 
   appMenu: document.getElementById("appMenu"),
+  appAppearanceBtn: document.getElementById("appAppearanceBtn"),
   appRenameGroupBtn: document.getElementById("appRenameGroupBtn"),
   appDeleteGroupBtn: document.getElementById("appDeleteGroupBtn"),
   appImportTopSitesBtn: document.getElementById("appImportTopSitesBtn"),
@@ -83,6 +97,16 @@ const elements = {
   folderTitleInput: document.getElementById("folderTitleInput"),
   folderGrid: document.getElementById("folderGrid"),
   closeFolderBtn: document.getElementById("closeFolderBtn"),
+
+  appearanceDialog: document.getElementById("appearanceDialog"),
+  wallpaperFileInput: document.getElementById("wallpaperFileInput"),
+  removeWallpaperBtn: document.getElementById("removeWallpaperBtn"),
+  wallpaperError: document.getElementById("wallpaperError"),
+  wallpaperDimInput: document.getElementById("wallpaperDimInput"),
+  wallpaperDimValue: document.getElementById("wallpaperDimValue"),
+  wallpaperBlurInput: document.getElementById("wallpaperBlurInput"),
+  wallpaperBlurValue: document.getElementById("wallpaperBlurValue"),
+  closeAppearanceBtn: document.getElementById("closeAppearanceBtn"),
 
   groupDialog: document.getElementById("groupDialog"),
   groupDialogTitle: document.getElementById("groupDialogTitle"),
@@ -125,6 +149,8 @@ const elements = {
 };
 
 let appState = null;
+let appearanceState = { ...DEFAULT_APPEARANCE };
+let hasWallpaper = false;
 let activeMenuContext = null;
 let activeMenuTrigger = null;
 let activeGroupMenuId = null;
@@ -135,7 +161,7 @@ let draftIconDataUrl = null;
 let dialogReturnFocus = null;
 let groupDialogReturnFocus = null;
 let pickerReturnFocus = null;
-let pendingImportState = null;
+let pendingImportPayload = null;
 let lastUndoSnapshot = null;
 let snackbarTimerId = null;
 let snackbarPaused = false;
@@ -515,6 +541,79 @@ function openPickerDialog(title, entries, triggerEl, onSelect) {
   }
 }
 
+function syncAppearanceControls() {
+  for (const input of elements.appearanceDialog.querySelectorAll('input[name="appearanceMode"]')) {
+    input.checked = input.value === appearanceState.mode;
+  }
+  for (const input of elements.appearanceDialog.querySelectorAll('input[name="appearanceColor"]')) {
+    input.checked = input.value === appearanceState.color;
+  }
+  elements.wallpaperDimInput.value = String(appearanceState.dim);
+  elements.wallpaperDimValue.textContent = `${appearanceState.dim}%`;
+  elements.wallpaperDimInput.disabled = !hasWallpaper;
+
+  elements.wallpaperBlurInput.value = String(appearanceState.blur);
+  elements.wallpaperBlurValue.textContent = `${appearanceState.blur}px`;
+  elements.wallpaperBlurInput.disabled = !hasWallpaper;
+
+  elements.removeWallpaperBtn.hidden = !hasWallpaper;
+}
+
+function openAppearanceDialog() {
+  closeAllMenus(false);
+  setFieldError(elements.wallpaperFileInput, elements.wallpaperError, "");
+  syncAppearanceControls();
+  elements.appearanceDialog.showModal();
+  const checkedMode = elements.appearanceDialog.querySelector('input[name="appearanceMode"]:checked');
+  if (checkedMode) {
+    checkedMode.focus();
+  }
+}
+
+async function updateAppearance(patch) {
+  const next = applyAppearance({ ...appearanceState, ...patch });
+  appearanceState = next;
+  syncAppearanceControls();
+  try {
+    await saveAppearance(next);
+  } catch {
+    showMessageSnackbar("Gagal menyimpan pengaturan tampilan.");
+  }
+}
+
+async function handleWallpaperPicked() {
+  setFieldError(elements.wallpaperFileInput, elements.wallpaperError, "");
+  const file = elements.wallpaperFileInput.files && elements.wallpaperFileInput.files[0];
+  elements.wallpaperFileInput.value = "";
+  if (!file) {
+    return;
+  }
+
+  try {
+    const dataUrl = await resizeWallpaperFile(file);
+    await saveWallpaper(dataUrl);
+    hasWallpaper = applyWallpaper(dataUrl, elements.wallpaperLayer, elements.wallpaperImage);
+    syncAppearanceControls();
+  } catch (error) {
+    setFieldError(
+      elements.wallpaperFileInput,
+      elements.wallpaperError,
+      error instanceof Error ? error.message : "Gambar latar tidak bisa dipakai."
+    );
+  }
+}
+
+async function handleRemoveWallpaper() {
+  setFieldError(elements.wallpaperFileInput, elements.wallpaperError, "");
+  try {
+    await removeWallpaper();
+    hasWallpaper = applyWallpaper(null, elements.wallpaperLayer, elements.wallpaperImage);
+    syncAppearanceControls();
+  } catch {
+    showMessageSnackbar("Gagal menghapus gambar latar.");
+  }
+}
+
 function openGroupDialog(group, triggerEl) {
   closeAllMenus(false);
   groupDialogReturnFocus = triggerEl || document.activeElement;
@@ -842,24 +941,30 @@ async function handleBackupFilePicked() {
     return;
   }
 
-  pendingImportState = check.state;
+  pendingImportPayload = { state: check.state, appearance: check.appearance };
   const { groups, folders, links } = check.stats;
-  elements.confirmImportMessage.textContent = `Cadangan berisi ${groups} grup, ${folders} folder, dan ${links} pintasan. Data saat ini akan diganti seluruhnya.`;
+  const appearanceNote = check.appearance ? " Pengaturan tampilan ikut diterapkan." : "";
+  elements.confirmImportMessage.textContent = `Cadangan berisi ${groups} grup, ${folders} folder, dan ${links} pintasan.${appearanceNote} Data saat ini akan diganti seluruhnya.`;
   elements.confirmImportDialog.showModal();
   elements.cancelImportBtn.focus();
 }
 
 async function handleApplyImport() {
-  if (!pendingImportState) {
+  if (!pendingImportPayload) {
     elements.confirmImportDialog.close();
     return;
   }
-  const toApply = pendingImportState;
-  pendingImportState = null;
+  const toApply = pendingImportPayload;
+  pendingImportPayload = null;
   elements.confirmImportDialog.close();
 
   try {
-    appState = await replaceAllState(toApply);
+    appState = await replaceAllState(toApply.state);
+    if (toApply.appearance) {
+      appearanceState = await saveAppearance(toApply.appearance);
+      applyAppearance(appearanceState);
+      syncAppearanceControls();
+    }
     if (folderController.isOpen()) {
       folderController.close();
     }
@@ -1032,7 +1137,15 @@ async function init() {
   elements.shortcutGrid.hidden = true;
 
   try {
-    appState = await loadState();
+    const [loadedState, loadedAppearance, loadedWallpaper] = await Promise.all([
+      loadState(),
+      loadAppearance(),
+      loadWallpaper(),
+    ]);
+    appearanceState = applyAppearance(loadedAppearance);
+    hasWallpaper = applyWallpaper(loadedWallpaper, elements.wallpaperLayer, elements.wallpaperImage);
+    syncAppearanceControls();
+    appState = loadedState;
     renderView();
   } catch {
     showErrorState("Penyimpanan lokal tidak bisa dibaca. Coba muat ulang halaman.");
@@ -1082,6 +1195,7 @@ elements.emptyAddBtn.addEventListener("click", () => openAddDialog(elements.empt
 elements.emptyImportBtn.addEventListener("click", handleImportTopSites);
 elements.retryBtn.addEventListener("click", init);
 
+elements.appAppearanceBtn.addEventListener("click", openAppearanceDialog);
 elements.appRenameGroupBtn.addEventListener("click", () => {
   openGroupDialog(getActiveGroup(appState), elements.appMenuBtn);
 });
@@ -1108,7 +1222,7 @@ elements.appImportBookmarksBtn.addEventListener("click", () => {
 elements.appExportJsonBtn.addEventListener("click", () => {
   closeAppMenu(false);
   try {
-    const filename = downloadBackupJson(appState);
+    const filename = downloadBackupJson(appState, appearanceState);
     showMessageSnackbar(`Cadangan diekspor: ${filename}.`);
   } catch {
     showMessageSnackbar("Gagal mengekspor cadangan JSON.");
@@ -1272,14 +1386,63 @@ elements.groupDialog.addEventListener("close", () => {
   groupDialogReturnFocus = null;
 });
 
+elements.appearanceDialog.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) {
+    return;
+  }
+  if (target.name === "appearanceMode") {
+    updateAppearance({ mode: target.value });
+  } else if (target.name === "appearanceColor") {
+    updateAppearance({ color: target.value });
+  }
+});
+elements.wallpaperFileInput.addEventListener("change", handleWallpaperPicked);
+elements.removeWallpaperBtn.addEventListener("click", handleRemoveWallpaper);
+elements.wallpaperDimInput.addEventListener("input", () => {
+  const dim = Number(elements.wallpaperDimInput.value);
+  elements.wallpaperDimValue.textContent = `${dim}%`;
+  document.documentElement.style.setProperty("--lacitab-wallpaper-dim", String(dim / 100));
+});
+elements.wallpaperDimInput.addEventListener("change", () => {
+  updateAppearance({ dim: Number(elements.wallpaperDimInput.value) });
+});
+elements.wallpaperBlurInput.addEventListener("input", () => {
+  const blur = Number(elements.wallpaperBlurInput.value);
+  elements.wallpaperBlurValue.textContent = `${blur}px`;
+  document.documentElement.style.setProperty("--lacitab-wallpaper-blur", `${blur}px`);
+});
+elements.wallpaperBlurInput.addEventListener("change", () => {
+  updateAppearance({ blur: Number(elements.wallpaperBlurInput.value) });
+});
+elements.closeAppearanceBtn.addEventListener("click", () => elements.appearanceDialog.close());
+elements.appearanceDialog.addEventListener("click", (event) => {
+  if (event.target === elements.appearanceDialog) {
+    elements.appearanceDialog.close();
+  }
+});
+elements.appearanceDialog.addEventListener("close", () => {
+  if (elements.appMenuBtn.isConnected) {
+    elements.appMenuBtn.focus();
+  }
+});
+
+if (window.matchMedia) {
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (appearanceState.mode === "auto") {
+      applyAppearance(appearanceState);
+    }
+  });
+}
+
 elements.cancelImportBtn.addEventListener("click", () => {
-  pendingImportState = null;
+  pendingImportPayload = null;
   elements.confirmImportDialog.close();
 });
 elements.applyImportBtn.addEventListener("click", handleApplyImport);
 elements.confirmImportDialog.addEventListener("click", (event) => {
   if (event.target === elements.confirmImportDialog) {
-    pendingImportState = null;
+    pendingImportPayload = null;
     elements.confirmImportDialog.close();
   }
 });

@@ -8,9 +8,25 @@ antarmuka di sekitarnya diam.
 Satu momen yang boleh terasa istimewa: ikon ditumpuk ke ikon lain lalu menjadi folder.
 
 ## Warna
-- Material Design 3, seed color `#006874` (teal).
-- Buat skema terang dan gelap lewat skill material-3, simpan di `css/tokens.css`.
-- Ikuti `prefers-color-scheme`. Komponen hanya memakai token, tanpa hex lepas.
+- Material Design 3 dengan 6 pilihan warna seed, masing-masing punya skema terang dan gelap di `css/tokens.css`:
+  - Teal (bawaan): `#006874`
+  - Ungu: `#6750A4`
+  - Biru: `#0061A4`
+  - Hijau: `#2E6B38`
+  - Merah muda: `#9E3A63`
+  - Oranye: `#9A4600`
+- Mode tampilan: `Otomatis` (mengikuti `prefers-color-scheme`), `Terang`, atau `Gelap`.
+- Komponen hanya memakai token, tanpa hex lepas.
+- Agar tema tidak berkedip saat tab baru dibuka, skrip lokal sinkron `js/theme-boot.js` di `<head>` menerapkan `data-theme` dan `data-accent` ke `<html>` sebelum CSS utama merender halaman.
+
+## Latar belakang
+- Pilihan di dialog **Tampilan** (dari menu utama): warna polos tema atau gambar dari komputer pengguna (diperkecil ke lebar maks. `2560px`), dilengkapi tombol **Hapus latar**.
+- Gambar latar disimpan di key `browser.storage.local` terpisah dari data pintasan. Ekspor JSON menyertakan pengaturan tampilan (mode, warna, redup, blur) tanpa file gambarnya; cadangan lama tanpa pengaturan tampilan tetap dapat diimpor.
+- Kontrol gambar: slider **Redup** (bawaan `30%`, rentang `0-85%`) dan slider **Blur** (bawaan `0px`, rentang `0-24px`). Blur hanya diterapkan pada lapisan gambar latar, bukan pada komponen UI.
+- Keterbacaan di atas foto terang maupun gelap:
+  - Lapisan redup gelap (`--lacitab-wallpaper-scrim`) melapisi gambar latar sesuai nilai slider.
+  - Label ikon memakai latar kapsul gelap pekat semi-transparan dengan teks terang (`>= 4.5:1` bahkan di atas piksel putih murni).
+  - Chip grup dan tombol ikon di atas foto memakai permukaan tonal tema agar kontras tetap tinggi tanpa glassmorphism pada kartu atau kontrol.
 
 ## Tipografi
 - `system-ui, Roboto, sans-serif`. Tidak ada font dari internet.

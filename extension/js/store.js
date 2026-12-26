@@ -1,3 +1,5 @@
+import { validateAppearancePayload } from "./theme.js";
+
 const STORAGE_KEY = "lacitab_data";
 const SCHEMA_VERSION = 1;
 const DEFAULT_GROUP_ID = "default";
@@ -302,6 +304,15 @@ export function validateBackupPayload(raw) {
     groups.push({ id: groupId, name, items });
   }
 
+  let appearance = null;
+  if (raw.appearance !== undefined) {
+    const check = validateAppearancePayload(raw.appearance);
+    if (!check.ok) {
+      return { ok: false, error: check.error };
+    }
+    appearance = check.appearance;
+  }
+
   const hasActive = groups.some((group) => group.id === raw.activeGroupId);
   return {
     ok: true,
@@ -310,6 +321,7 @@ export function validateBackupPayload(raw) {
       activeGroupId: hasActive ? raw.activeGroupId : groups[0].id,
       groups,
     },
+    appearance,
     stats: {
       groups: groups.length,
       folders: folderCount,

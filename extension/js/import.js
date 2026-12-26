@@ -49,7 +49,7 @@ export async function fetchFirefoxBookmarks() {
   return collected;
 }
 
-export function downloadBackupJson(state) {
+export function downloadBackupJson(state, appearance = null) {
   const now = new Date();
   const datePart = [
     now.getFullYear(),
@@ -57,7 +57,20 @@ export function downloadBackupJson(state) {
     String(now.getDate()).padStart(2, "0"),
   ].join("-");
   const filename = `lacitab-cadangan-${datePart}.json`;
-  const json = JSON.stringify(state, null, 2);
+  const payload = appearance
+    ? {
+        version: state.version,
+        activeGroupId: state.activeGroupId,
+        groups: state.groups,
+        appearance: {
+          mode: appearance.mode,
+          color: appearance.color,
+          dim: appearance.dim,
+          blur: appearance.blur,
+        },
+      }
+    : state;
+  const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: "application/json" });
   const url = URL.createObjectURL(blob);
 

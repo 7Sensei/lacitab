@@ -5,10 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tab Baru - LaciTab</title>
   <link rel="icon" type="image/svg+xml" href="icons/lacitab.svg">
+  <script src="js/theme-boot.js"></script>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+  <div id="wallpaperLayer" class="wallpaper-layer" aria-hidden="true" hidden>
+    <img id="wallpaperImage" class="wallpaper-layer__img" alt="" width="1920" height="1080">
+    <div class="wallpaper-layer__scrim"></div>
+  </div>
   <div class="page-shell">
     <main id="mainContent">
       <h1 class="sr-only">LaciTab</h1>
@@ -82,6 +87,10 @@
   </div>
 
   <div id="appMenu" class="tile-menu tile-menu--wide" role="menu" aria-label="Menu LaciTab" hidden>
+    <button type="button" id="appAppearanceBtn" class="tile-menu__item" role="menuitem">
+      <span>Tampilan</span>
+    </button>
+    <hr class="menu-divider">
     <button type="button" id="appRenameGroupBtn" class="tile-menu__item" role="menuitem">
       <span>Ganti nama grup aktif</span>
     </button>
@@ -169,6 +178,119 @@
       </div>
       <ul id="folderGrid" class="shortcut-grid shortcut-grid--folder" aria-label="Isi folder"></ul>
       <p class="folder-dialog__hint">Seret pintasan ke luar dialog untuk mengembalikan ke grid.</p>
+    </div>
+  </dialog>
+
+  <dialog id="appearanceDialog" class="app-dialog appearance-dialog" aria-labelledby="appearanceTitle">
+    <div class="dialog-form">
+      <h2 id="appearanceTitle" class="dialog-title">Tampilan</h2>
+
+      <fieldset class="choice-group">
+        <legend class="field__label">Mode</legend>
+        <div class="segmented-row">
+          <label class="segmented-option">
+            <input type="radio" name="appearanceMode" value="auto" class="sr-only">
+            <span>Otomatis</span>
+          </label>
+          <label class="segmented-option">
+            <input type="radio" name="appearanceMode" value="light" class="sr-only">
+            <span>Terang</span>
+          </label>
+          <label class="segmented-option">
+            <input type="radio" name="appearanceMode" value="dark" class="sr-only">
+            <span>Gelap</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="choice-group">
+        <legend class="field__label">Warna</legend>
+        <div class="swatch-grid">
+          <label class="swatch-option">
+            <input type="radio" name="appearanceColor" value="teal" class="sr-only">
+            <span class="swatch-dot swatch-dot--teal" aria-hidden="true"></span>
+            <span>Teal</span>
+          </label>
+          <label class="swatch-option">
+            <input type="radio" name="appearanceColor" value="purple" class="sr-only">
+            <span class="swatch-dot swatch-dot--purple" aria-hidden="true"></span>
+            <span>Ungu</span>
+          </label>
+          <label class="swatch-option">
+            <input type="radio" name="appearanceColor" value="blue" class="sr-only">
+            <span class="swatch-dot swatch-dot--blue" aria-hidden="true"></span>
+            <span>Biru</span>
+          </label>
+          <label class="swatch-option">
+            <input type="radio" name="appearanceColor" value="green" class="sr-only">
+            <span class="swatch-dot swatch-dot--green" aria-hidden="true"></span>
+            <span>Hijau</span>
+          </label>
+          <label class="swatch-option">
+            <input type="radio" name="appearanceColor" value="pink" class="sr-only">
+            <span class="swatch-dot swatch-dot--pink" aria-hidden="true"></span>
+            <span>Merah muda</span>
+          </label>
+          <label class="swatch-option">
+            <input type="radio" name="appearanceColor" value="orange" class="sr-only">
+            <span class="swatch-dot swatch-dot--orange" aria-hidden="true"></span>
+            <span>Oranye</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <span class="field__label">Latar belakang</span>
+        <div class="icon-upload-actions">
+          <input
+            id="wallpaperFileInput"
+            class="file-input-native sr-only"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            aria-describedby="wallpaperHint wallpaperError"
+          >
+          <label for="wallpaperFileInput" class="file-input-label">Pilih gambar</label>
+          <button type="button" id="removeWallpaperBtn" class="btn btn--text" hidden>Hapus latar</button>
+        </div>
+        <p id="wallpaperHint" class="field__hint">Gambar diperkecil ke lebar maks. 2560px dan disimpan lokal.</p>
+        <p id="wallpaperError" class="field__error" role="alert" hidden></p>
+      </div>
+
+      <div class="field">
+        <div class="slider-header">
+          <label class="field__label" for="wallpaperDimInput">Redup</label>
+          <output id="wallpaperDimValue" class="slider-value" for="wallpaperDimInput">30%</output>
+        </div>
+        <input
+          id="wallpaperDimInput"
+          class="range-input"
+          type="range"
+          min="0"
+          max="85"
+          step="5"
+          value="30"
+        >
+      </div>
+
+      <div class="field">
+        <div class="slider-header">
+          <label class="field__label" for="wallpaperBlurInput">Blur</label>
+          <output id="wallpaperBlurValue" class="slider-value" for="wallpaperBlurInput">0px</output>
+        </div>
+        <input
+          id="wallpaperBlurInput"
+          class="range-input"
+          type="range"
+          min="0"
+          max="24"
+          step="1"
+          value="0"
+        >
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" id="closeAppearanceBtn" class="btn btn--primary">Selesai</button>
+      </div>
     </div>
   </dialog>
 

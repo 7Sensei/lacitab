@@ -57,10 +57,232 @@ input[type="file"] {
 }
 
 .page-shell {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: var(--lacitab-max-width);
   margin-inline: auto;
   padding: var(--space-8) var(--space-6) var(--space-12);
+}
+
+/* Lapisan gambar latar belakang */
+.wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--md-sys-color-surface);
+}
+
+.wallpaper-layer__img {
+  position: absolute;
+  inset: -32px;
+  width: calc(100% + 64px);
+  height: calc(100% + 64px);
+  object-fit: cover;
+  object-position: center;
+  filter: blur(var(--lacitab-wallpaper-blur));
+}
+
+.wallpaper-layer__scrim {
+  position: absolute;
+  inset: 0;
+  background-color: var(--lacitab-wallpaper-scrim);
+}
+
+/* Penyesuaian keterbacaan di atas foto terang maupun gelap */
+body.has-wallpaper .tile-label {
+  width: auto;
+  max-width: 100%;
+  padding: 2px var(--space-2);
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--lacitab-wallpaper-label-bg);
+  color: var(--lacitab-wallpaper-label-fg);
+}
+
+body.has-wallpaper .group-chip:not([aria-pressed="true"]):not(.is-group-drop-target),
+body.has-wallpaper .icon-btn--outlined,
+body.has-wallpaper .icon-btn--menu {
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+}
+
+body.has-wallpaper .group-chip:not([aria-pressed="true"]):hover,
+body.has-wallpaper .icon-btn--outlined:hover,
+body.has-wallpaper .icon-btn--menu:hover {
+  background-image: linear-gradient(var(--md-sys-state-hover), var(--md-sys-state-hover));
+}
+
+body.has-wallpaper .search-form {
+  background-color: var(--md-sys-color-surface-container-high);
+  border-color: var(--md-sys-color-outline);
+}
+
+body.has-wallpaper .tile-link:hover,
+body.has-wallpaper .tile-folder:hover,
+body.has-wallpaper .tile-add:hover {
+  background-color: transparent;
+}
+
+body.has-wallpaper .tile-link:hover .tile-surface,
+body.has-wallpaper .tile-folder:hover .tile-surface,
+body.has-wallpaper .tile-add:hover .tile-surface {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+/* Dialog tampilan */
+.appearance-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+}
+
+.choice-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.choice-group legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.segmented-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.segmented-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--lacitab-tap-target);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  cursor: pointer;
+}
+
+.segmented-option:hover {
+  background-color: var(--md-sys-state-hover);
+}
+
+.segmented-option:has(input:checked) {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--md-sys-color-secondary);
+  font-weight: var(--md-sys-typescale-label-large-emphasized-weight);
+}
+
+.segmented-option:has(input:focus-visible) {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.swatch-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--lacitab-tap-target);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  cursor: pointer;
+}
+
+.swatch-option:hover {
+  background-color: var(--md-sys-state-hover);
+}
+
+.swatch-option:has(input:checked) {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--md-sys-color-primary);
+  border-width: 2px;
+}
+
+.swatch-option:has(input:focus-visible) {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.swatch-dot {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  border: 1px solid var(--md-sys-color-outline);
+}
+
+.swatch-dot--teal {
+  background-color: var(--swatch-teal);
+}
+
+.swatch-dot--purple {
+  background-color: var(--swatch-purple);
+}
+
+.swatch-dot--blue {
+  background-color: var(--swatch-blue);
+}
+
+.swatch-dot--green {
+  background-color: var(--swatch-green);
+}
+
+.swatch-dot--pink {
+  background-color: var(--swatch-pink);
+}
+
+.swatch-dot--orange {
+  background-color: var(--swatch-orange);
+}
+
+.slider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.slider-value {
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.range-input {
+  width: 100%;
+  min-height: 2rem;
+  margin: 0;
+  accent-color: var(--md-sys-color-primary);
+  cursor: pointer;
+}
+
+.range-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Kotak cari pill */
@@ -988,6 +1210,10 @@ body.is-dragging-item * {
 @media (max-width: 480px) {
   .page-shell {
     padding: var(--space-6) var(--space-4) var(--space-10);
+  }
+
+  .swatch-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .search-form {
