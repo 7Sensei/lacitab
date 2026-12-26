@@ -22,6 +22,7 @@ import {
   replaceAllState,
   resizeIconFile,
   restoreStateSnapshot,
+  searchAllLinks,
   setActiveGroup,
   updateLink,
 } from "./store.js";
@@ -53,6 +54,8 @@ const elements = {
   wallpaperImage: document.getElementById("wallpaperImage"),
   searchForm: document.getElementById("searchForm"),
   searchInput: document.getElementById("searchInput"),
+  searchResults: document.getElementById("searchResults"),
+  panelScroll: document.getElementById("panelScroll"),
   groupBar: document.getElementById("groupBar"),
   groupChips: document.getElementById("groupChips"),
   addGroupBtn: document.getElementById("addGroupBtn"),
@@ -166,6 +169,8 @@ let lastUndoSnapshot = null;
 let snackbarTimerId = null;
 let snackbarPaused = false;
 let isSaving = false;
+let searchMatches = [];
+let activeSearchIndex = -1;
 
 const folderController = createFolderController(
   {
@@ -544,6 +549,9 @@ function openPickerDialog(title, entries, triggerEl, onSelect) {
 function syncAppearanceControls() {
   for (const input of elements.appearanceDialog.querySelectorAll('input[name="appearanceMode"]')) {
     input.checked = input.value === appearanceState.mode;
+  }
+  for (const input of elements.appearanceDialog.querySelectorAll('input[name="appearanceLayout"]')) {
+    input.checked = input.value === appearanceState.layout;
   }
   for (const input of elements.appearanceDialog.querySelectorAll('input[name="appearanceColor"]')) {
     input.checked = input.value === appearanceState.color;
@@ -1000,13 +1008,117 @@ async function handleGroupFormSubmit(event) {
   }
 }
 
+function closeSearchResults() {
+  searchMatches = [];
+  activeSearchIndex = -1;
+  elements.searchResults.hidden = true;
+  elements.searchResults.replaceChildren();
+  elements.searchInput.setAttribute("aria-expanded", "false");
+  elements.searchInput.removeAttribute("aria-activedescendant");
+}
+
+function setActiveSearchIndex(nextIndex) {
+  activeSearchIndex = nextIndex;
+  const links = elements.searchResults.querySelectorAll('[role="option"]');
+  links.forEach((link, idx) => {
+    const selected = idx === activeSearchIndex;
+    link.setAttribute("aria-selected", String(selected));
+    if (selected) {
+      elements.searchInput.setAttribute("aria-activedescendant", link.id);
+    }
+  });
+  if (activeSearchIndex === -1) {
+    elements.searchInput.removeAttribute("aria-activedescendant");
+  }
+}
+
+function formatSearchUrl(url) {
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname && parsed.pathname !== "/" ? parsed.pathname : "";
+    return `${parsed.hostname.replace(/^www\./, "")}${path}`;
+  } catch {
+    return url;
+  }
+}
+
+function renderSearchResults() {
+  const query = elements.searchInput.value.trim();
+  if (!query || !appState) {
+    closeSearchResults();
+    return;
+  }
+
+  const matches = searchAllLinks(appState, query, 6);
+  if (matches.length === 0) {
+    closeSearchResults();
+    return;
+  }
+
+  searchMatches = matches;
+  activeSearchIndex = -1;
+  const fragment = document.createDocumentFragment();
+
+  matches.forEach((match, index) => {
+    const li = document.createElement("li");
+    li.className = "search-results__item";
+    li.setAttribute("role", "none");
+
+    const anchor = document.createElement("a");
+    anchor.id = `searchOption_${index}`;
+    anchor.className = "search-results__link";
+    anchor.href = match.item.url;
+    anchor.setAttribute("role", "option");
+    anchor.setAttribute("aria-selected", "false");
+
+    anchor.appendChild(createMiniIcon(match.item));
+
+    const textWrap = document.createElement("span");
+    textWrap.className = "search-results__text";
+
+    const title = document.createElement("span");
+    title.className = "search-results__title";
+    title.textContent = match.item.title;
+
+    const meta = document.createElement("span");
+    meta.className = "search-results__meta";
+    meta.textContent = formatSearchUrl(match.item.url);
+
+    textWrap.appendChild(title);
+    textWrap.appendChild(meta);
+    anchor.appendChild(textWrap);
+
+    const loc = document.createElement("span");
+    loc.className = "search-results__location";
+    loc.textContent = match.locationLabel;
+    anchor.appendChild(loc);
+
+    anchor.addEventListener("mouseenter", () => setActiveSearchIndex(index));
+    li.appendChild(anchor);
+    fragment.appendChild(li);
+  });
+
+  elements.searchResults.replaceChildren(fragment);
+  elements.searchResults.hidden = false;
+  elements.searchInput.setAttribute("aria-expanded", "true");
+  elements.searchInput.removeAttribute("aria-activedescendant");
+}
+
 async function handleSearchSubmit(event) {
   event.preventDefault();
+  if (activeSearchIndex >= 0 && activeSearchIndex < searchMatches.length) {
+    const selected = searchMatches[activeSearchIndex];
+    closeSearchResults();
+    window.location.assign(selected.item.url);
+    return;
+  }
+
   const query = elements.searchInput.value.trim();
   if (!query) {
     elements.searchInput.focus();
     return;
   }
+  closeSearchResults();
   try {
     await browser.search.search({ query, disposition: "CURRENT_TAB" });
   } catch {
@@ -1154,6 +1266,7 @@ async function init() {
 
 attachDragController({
   gridEl: elements.shortcutGrid,
+  scrollEl: elements.panelScroll,
   groupBarEl: elements.groupBar,
   folderDialogEl: elements.folderDialog,
   folderGridEl: elements.folderGrid,
@@ -1185,6 +1298,32 @@ attachDragController({
 });
 
 elements.searchForm.addEventListener("submit", handleSearchSubmit);
+elements.searchInput.addEventListener("input", renderSearchResults);
+elements.searchInput.addEventListener("focus", renderSearchResults);
+elements.searchInput.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowDown") {
+    if (searchMatches.length === 0) {
+      return;
+    }
+    event.preventDefault();
+    const next = activeSearchIndex < searchMatches.length - 1 ? activeSearchIndex + 1 : 0;
+    setActiveSearchIndex(next);
+    return;
+  }
+  if (event.key === "ArrowUp") {
+    if (searchMatches.length === 0) {
+      return;
+    }
+    event.preventDefault();
+    const prev = activeSearchIndex > 0 ? activeSearchIndex - 1 : searchMatches.length - 1;
+    setActiveSearchIndex(prev);
+    return;
+  }
+  if (event.key === "Escape" && !elements.searchResults.hidden) {
+    event.preventDefault();
+    closeSearchResults();
+  }
+});
 elements.addGroupBtn.addEventListener("click", () => openGroupDialog(null, elements.addGroupBtn));
 elements.appMenuBtn.addEventListener("click", (event) => {
   event.stopPropagation();
@@ -1364,6 +1503,13 @@ document.addEventListener("click", (event) => {
   if (!elements.groupMenu.hidden && !elements.groupMenu.contains(event.target)) {
     closeGroupMenu(false);
   }
+  if (
+    !elements.searchResults.hidden &&
+    !elements.searchResults.contains(event.target) &&
+    !elements.searchForm.contains(event.target)
+  ) {
+    closeSearchResults();
+  }
 });
 
 window.addEventListener("resize", () => closeAllMenus(false));
@@ -1393,6 +1539,8 @@ elements.appearanceDialog.addEventListener("change", (event) => {
   }
   if (target.name === "appearanceMode") {
     updateAppearance({ mode: target.value });
+  } else if (target.name === "appearanceLayout") {
+    updateAppearance({ layout: target.value });
   } else if (target.name === "appearanceColor") {
     updateAppearance({ color: target.value });
   }

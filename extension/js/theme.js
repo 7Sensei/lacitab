@@ -4,6 +4,7 @@ const BOOT_CACHE_KEY = "lacitab_theme_boot";
 
 export const VALID_MODES = ["auto", "light", "dark"];
 export const VALID_COLORS = ["teal", "purple", "blue", "green", "pink", "orange"];
+export const VALID_LAYOUTS = ["floating", "full", "half"];
 export const MAX_WALLPAPER_WIDTH = 2560;
 const MAX_WALLPAPER_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_DIM = 85;
@@ -18,6 +19,7 @@ const SAFE_WALLPAPER_PREFIXES = [
 export const DEFAULT_APPEARANCE = {
   mode: "auto",
   color: "teal",
+  layout: "floating",
   dim: 30,
   blur: 0,
 };
@@ -42,9 +44,10 @@ export function sanitizeAppearance(raw) {
   }
   const mode = VALID_MODES.includes(raw.mode) ? raw.mode : DEFAULT_APPEARANCE.mode;
   const color = VALID_COLORS.includes(raw.color) ? raw.color : DEFAULT_APPEARANCE.color;
+  const layout = VALID_LAYOUTS.includes(raw.layout) ? raw.layout : DEFAULT_APPEARANCE.layout;
   const dim = clampInt(raw.dim, 0, MAX_DIM, DEFAULT_APPEARANCE.dim);
   const blur = clampInt(raw.blur, 0, MAX_BLUR, DEFAULT_APPEARANCE.blur);
-  return { mode, color, dim, blur };
+  return { mode, color, layout, dim, blur };
 }
 
 export function validateAppearancePayload(raw) {
@@ -57,6 +60,14 @@ export function validateAppearancePayload(raw) {
   if (!VALID_COLORS.includes(raw.color)) {
     return { ok: false, error: `Warna tema "${String(raw.color)}" tidak didukung.` };
   }
+  // Optional for backups exported before Stage 6.
+  let layout = DEFAULT_APPEARANCE.layout;
+  if (raw.layout !== undefined) {
+    if (!VALID_LAYOUTS.includes(raw.layout)) {
+      return { ok: false, error: `Tata letak "${String(raw.layout)}" tidak didukung.` };
+    }
+    layout = raw.layout;
+  }
   if (typeof raw.dim !== "number" || !Number.isFinite(raw.dim) || raw.dim < 0 || raw.dim > MAX_DIM) {
     return { ok: false, error: `Nilai redup harus antara 0 dan ${MAX_DIM}.` };
   }
@@ -68,6 +79,7 @@ export function validateAppearancePayload(raw) {
     appearance: {
       mode: raw.mode,
       color: raw.color,
+      layout,
       dim: Math.round(raw.dim),
       blur: Math.round(raw.blur),
     },
@@ -98,6 +110,7 @@ export function applyAppearance(appearance) {
   const root = document.documentElement;
   root.setAttribute("data-theme", resolveEffectiveMode(clean.mode));
   root.setAttribute("data-accent", clean.color);
+  root.setAttribute("data-layout", clean.layout);
   root.style.setProperty("--lacitab-wallpaper-dim", String(clean.dim / 100));
   root.style.setProperty("--lacitab-wallpaper-blur", `${clean.blur}px`);
   writeBootCache(clean);

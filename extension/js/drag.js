@@ -2,10 +2,13 @@ const DRAG_THRESHOLD_PX = 6;
 const MERGE_HOLD_MS = 300;
 const CENTER_INSET_X = 8;
 const CENTER_INSET_Y = 4;
+const AUTOSCROLL_EDGE_PX = 56;
+const AUTOSCROLL_MAX_SPEED = 14;
 
 export function attachDragController(options) {
   const {
     gridEl,
+    scrollEl,
     groupBarEl,
     folderDialogEl,
     folderGridEl,
@@ -27,6 +30,76 @@ export function attachDragController(options) {
   let session = null;
   let suppressNextClick = false;
   let mergeTimerId = null;
+  let autoScrollRaf = null;
+  let lastPointerX = 0;
+  let lastPointerY = 0;
+
+  function stopAutoScroll() {
+    if (autoScrollRaf !== null) {
+      window.cancelAnimationFrame(autoScrollRaf);
+      autoScrollRaf = null;
+    }
+  }
+
+  function computeAutoScrollDelta() {
+    if (!session || !session.active || session.folderId) {
+      return { target: null, delta: 0 };
+    }
+    const usePanel =
+      scrollEl &&
+      scrollEl.scrollHeight > scrollEl.clientHeight + 1 &&
+      getComputedStyle(scrollEl).overflowY !== "visible";
+
+    if (usePanel) {
+      const rect = scrollEl.getBoundingClientRect();
+      if (lastPointerY < rect.top + AUTOSCROLL_EDGE_PX && scrollEl.scrollTop > 0) {
+        const strength = Math.min(1, (rect.top + AUTOSCROLL_EDGE_PX - lastPointerY) / AUTOSCROLL_EDGE_PX);
+        return { target: scrollEl, delta: -Math.max(2, Math.round(strength * AUTOSCROLL_MAX_SPEED)) };
+      }
+      const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
+      if (lastPointerY > rect.bottom - AUTOSCROLL_EDGE_PX && scrollEl.scrollTop < maxScroll) {
+        const strength = Math.min(1, (lastPointerY - (rect.bottom - AUTOSCROLL_EDGE_PX)) / AUTOSCROLL_EDGE_PX);
+        return { target: scrollEl, delta: Math.max(2, Math.round(strength * AUTOSCROLL_MAX_SPEED)) };
+      }
+      return { target: null, delta: 0 };
+    }
+
+    if (lastPointerY < AUTOSCROLL_EDGE_PX && window.scrollY > 0) {
+      const strength = Math.min(1, (AUTOSCROLL_EDGE_PX - lastPointerY) / AUTOSCROLL_EDGE_PX);
+      return { target: window, delta: -Math.max(2, Math.round(strength * AUTOSCROLL_MAX_SPEED)) };
+    }
+    const maxDocScroll = document.documentElement.scrollHeight - window.innerHeight;
+    if (lastPointerY > window.innerHeight - AUTOSCROLL_EDGE_PX && window.scrollY < maxDocScroll) {
+      const strength = Math.min(1, (lastPointerY - (window.innerHeight - AUTOSCROLL_EDGE_PX)) / AUTOSCROLL_EDGE_PX);
+      return { target: window, delta: Math.max(2, Math.round(strength * AUTOSCROLL_MAX_SPEED)) };
+    }
+    return { target: null, delta: 0 };
+  }
+
+  function stepAutoScroll() {
+    autoScrollRaf = null;
+    const { target, delta } = computeAutoScrollDelta();
+    if (!target || delta === 0) {
+      return;
+    }
+    if (target === window) {
+      window.scrollBy(0, delta);
+    } else {
+      target.scrollTop += delta;
+    }
+    evaluateTarget(lastPointerX, lastPointerY);
+    autoScrollRaf = window.requestAnimationFrame(stepAutoScroll);
+  }
+
+  function ensureAutoScroll() {
+    if (autoScrollRaf !== null) {
+      return;
+    }
+    const { target } = computeAutoScrollDelta();
+    if (target) {
+      autoScrollRaf = window.requestAnimationFrame(stepAutoScroll);
+    }
+  }
 
   function clearMergeTimer() {
     if (mergeTimerId !== null) {
@@ -354,6 +427,7 @@ export function attachDragController(options) {
     }
     const finished = session;
     session = null;
+    stopAutoScroll();
     clearMergeTimer();
     clearHighlights();
     document.body.classList.remove("is-dragging-item");
@@ -446,8 +520,11 @@ export function attachDragController(options) {
     }
 
     event.preventDefault();
+    lastPointerX = event.clientX;
+    lastPointerY = event.clientY;
     updateGhostPosition(event.clientX, event.clientY);
     evaluateTarget(event.clientX, event.clientY);
+    ensureAutoScroll();
   }
 
   function onPointerUp(event) {

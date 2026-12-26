@@ -388,6 +388,64 @@ export function getFolders(state) {
   return getActiveGroup(state).items.filter((item) => item.type === "folder");
 }
 
+export function searchAllLinks(state, rawQuery, limit = 6) {
+  const query = typeof rawQuery === "string" ? rawQuery.trim().toLowerCase() : "";
+  if (!query || !state || !Array.isArray(state.groups)) {
+    return [];
+  }
+
+  const scored = [];
+  for (const group of state.groups) {
+    const isActiveGroup = group.id === state.activeGroupId;
+    for (const entry of group.items) {
+      if (entry.type === "link") {
+        const titleLower = entry.title.toLowerCase();
+        const urlLower = entry.url.toLowerCase();
+        if (titleLower.includes(query) || urlLower.includes(query)) {
+          let score = 4;
+          if (titleLower.startsWith(query)) score = 0;
+          else if (titleLower.includes(query)) score = 1;
+          else if (urlLower.includes(query)) score = 2;
+          scored.push({
+            score,
+            activeBonus: isActiveGroup ? 0 : 1,
+            item: entry,
+            groupId: group.id,
+            groupName: group.name,
+            folderId: null,
+            folderTitle: null,
+            locationLabel: group.name,
+          });
+        }
+      } else if (entry.type === "folder" && Array.isArray(entry.items)) {
+        for (const child of entry.items) {
+          const titleLower = child.title.toLowerCase();
+          const urlLower = child.url.toLowerCase();
+          if (titleLower.includes(query) || urlLower.includes(query)) {
+            let score = 4;
+            if (titleLower.startsWith(query)) score = 0;
+            else if (titleLower.includes(query)) score = 1;
+            else if (urlLower.includes(query)) score = 2;
+            scored.push({
+              score,
+              activeBonus: isActiveGroup ? 0 : 1,
+              item: child,
+              groupId: group.id,
+              groupName: group.name,
+              folderId: entry.id,
+              folderTitle: entry.title,
+              locationLabel: `${group.name} / ${entry.title}`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  scored.sort((a, b) => a.score - b.score || a.activeBonus - b.activeBonus);
+  return scored.slice(0, limit).map(({ score, activeBonus, ...result }) => result);
+}
+
 export function findItemLocation(state, itemId) {
   const group = getActiveGroup(state);
   for (let i = 0; i < group.items.length; i += 1) {

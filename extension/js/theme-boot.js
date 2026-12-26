@@ -8,9 +8,11 @@
     pink: true,
     orange: true,
   };
+  var VALID_LAYOUTS = { floating: true, full: true, half: true };
 
   var mode = "auto";
   var color = "teal";
+  var layout = "floating";
   var dim = 30;
   var blur = 0;
 
@@ -24,6 +26,9 @@
         }
         if (VALID_COLORS[parsed.color]) {
           color = parsed.color;
+        }
+        if (VALID_LAYOUTS[parsed.layout]) {
+          layout = parsed.layout;
         }
         if (typeof parsed.dim === "number" && Number.isFinite(parsed.dim)) {
           dim = Math.min(85, Math.max(0, Math.round(parsed.dim)));
@@ -48,6 +53,7 @@
   var root = document.documentElement;
   root.setAttribute("data-theme", resolved);
   root.setAttribute("data-accent", color);
+  root.setAttribute("data-layout", layout);
   root.style.setProperty("--lacitab-wallpaper-dim", String(dim / 100));
   root.style.setProperty("--lacitab-wallpaper-blur", blur + "px");
 })();

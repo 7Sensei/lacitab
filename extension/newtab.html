@@ -15,74 +15,89 @@
     <div class="wallpaper-layer__scrim"></div>
   </div>
   <div class="page-shell">
-    <main id="mainContent">
+    <main id="mainContent" class="page-main">
       <h1 class="sr-only">LaciTab</h1>
 
-      <form id="searchForm" class="search-form" role="search">
-        <label for="searchInput" class="sr-only">Cari di web</label>
-        <svg class="search-form__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"/>
-          <path d="m20 20-3.5-3.5"/>
-        </svg>
-        <input
-          id="searchInput"
-          class="search-form__input"
-          type="search"
-          autocomplete="off"
-          placeholder="Cari di web"
-        >
-        <button type="submit" class="search-form__submit" aria-label="Cari">
-          <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 12h14"/>
-            <path d="m13 6 6 6-6 6"/>
+      <div class="search-wrap">
+        <form id="searchForm" class="search-form" role="search">
+          <label for="searchInput" class="sr-only">Cari pintasan atau di web</label>
+          <svg class="search-form__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
           </svg>
-        </button>
-      </form>
-
-      <div id="groupBar" class="group-bar">
-        <div class="group-bar__left">
-          <div id="groupChips" class="group-chips" role="group" aria-label="Grup pintasan"></div>
-          <button type="button" id="addGroupBtn" class="icon-btn icon-btn--outlined" aria-label="Tambah grup">
-            <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14"/>
+          <input
+            id="searchInput"
+            class="search-form__input"
+            type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="searchResults"
+            autocomplete="off"
+            placeholder="Cari pintasan atau di web"
+          >
+          <button type="submit" class="search-form__submit" aria-label="Cari">
+            <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"/>
+              <path d="m13 6 6 6-6 6"/>
             </svg>
           </button>
-        </div>
-
-        <button
-          type="button"
-          id="appMenuBtn"
-          class="icon-btn icon-btn--menu"
-          aria-label="Menu lainnya"
-          aria-haspopup="menu"
-          aria-expanded="false"
-        >
-          <svg class="btn-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16"/>
-          </svg>
-        </button>
+        </form>
+        <ul id="searchResults" class="search-results" role="listbox" aria-label="Hasil pintasan" hidden></ul>
       </div>
 
-      <section id="loadingState" class="state-panel" role="status" aria-live="polite">
-        <p class="state-panel__text state-panel__text--compact">Memuat pintasan...</p>
-      </section>
+      <div class="panel-spacer" aria-hidden="true"></div>
 
-      <section id="errorState" class="state-panel state-panel--error" role="alert" hidden>
-        <h2 class="state-panel__title">Gagal memuat pintasan</h2>
-        <p id="errorMessage" class="state-panel__text">Penyimpanan lokal tidak bisa dibaca. Coba muat ulang.</p>
-        <button type="button" id="retryBtn" class="btn btn--primary">Coba lagi</button>
-      </section>
+      <div id="contentPanel" class="content-panel">
+        <div class="content-panel__inner">
+          <div id="groupBar" class="group-bar">
+            <div class="group-bar__left">
+              <div id="groupChips" class="group-chips" role="group" aria-label="Grup pintasan"></div>
+              <button type="button" id="addGroupBtn" class="icon-btn icon-btn--outlined" aria-label="Tambah grup">
+                <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+              </button>
+            </div>
 
-      <section id="emptyState" class="state-panel" aria-labelledby="emptyTitle" hidden>
-        <h2 id="emptyTitle" class="state-panel__title">Belum ada pintasan</h2>
-        <p class="state-panel__text">Belum ada pintasan. Impor dari Firefox atau tambah sendiri.</p>
-        <div class="state-panel__actions">
-          <button type="button" id="emptyAddBtn" class="btn btn--primary">Tambah pintasan</button>
-          <button type="button" id="emptyImportBtn" class="btn btn--tonal">Impor dari Firefox</button>
+            <button
+              type="button"
+              id="appMenuBtn"
+              class="icon-btn icon-btn--menu"
+              aria-label="Menu lainnya"
+              aria-haspopup="menu"
+              aria-expanded="false"
+            >
+              <svg class="btn-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16"/>
+              </svg>
+            </button>
+          </div>
+
+          <div id="panelScroll" class="panel-scroll">
+            <section id="loadingState" class="state-panel" role="status" aria-live="polite">
+              <p class="state-panel__text state-panel__text--compact">Memuat pintasan...</p>
+            </section>
+
+            <section id="errorState" class="state-panel state-panel--error" role="alert" hidden>
+              <h2 class="state-panel__title">Gagal memuat pintasan</h2>
+              <p id="errorMessage" class="state-panel__text">Penyimpanan lokal tidak bisa dibaca. Coba muat ulang.</p>
+              <button type="button" id="retryBtn" class="btn btn--primary">Coba lagi</button>
+            </section>
+
+            <section id="emptyState" class="state-panel" aria-labelledby="emptyTitle" hidden>
+              <h2 id="emptyTitle" class="state-panel__title">Belum ada pintasan</h2>
+              <p class="state-panel__text">Belum ada pintasan. Impor dari Firefox atau tambah sendiri.</p>
+              <div class="state-panel__actions">
+                <button type="button" id="emptyAddBtn" class="btn btn--primary">Tambah pintasan</button>
+                <button type="button" id="emptyImportBtn" class="btn btn--tonal">Impor dari Firefox</button>
+              </div>
+            </section>
+
+            <ul id="shortcutGrid" class="shortcut-grid" aria-label="Daftar pintasan" hidden></ul>
+          </div>
         </div>
-      </section>
-
-      <ul id="shortcutGrid" class="shortcut-grid" aria-label="Daftar pintasan" hidden></ul>
+      </div>
     </main>
   </div>
 
@@ -199,6 +214,24 @@
           <label class="segmented-option">
             <input type="radio" name="appearanceMode" value="dark" class="sr-only">
             <span>Gelap</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="choice-group">
+        <legend class="field__label">Tata letak</legend>
+        <div class="segmented-row">
+          <label class="segmented-option">
+            <input type="radio" name="appearanceLayout" value="floating" class="sr-only">
+            <span>Melayang</span>
+          </label>
+          <label class="segmented-option">
+            <input type="radio" name="appearanceLayout" value="full" class="sr-only">
+            <span>Penuh</span>
+          </label>
+          <label class="segmented-option">
+            <input type="radio" name="appearanceLayout" value="half" class="sr-only">
+            <span>Setengah</span>
           </label>
         </div>
       </fieldset>

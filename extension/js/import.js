@@ -65,6 +65,7 @@ export function downloadBackupJson(state, appearance = null) {
         appearance: {
           mode: appearance.mode,
           color: appearance.color,
+          layout: appearance.layout,
           dim: appearance.dim,
           blur: appearance.blur,
         },

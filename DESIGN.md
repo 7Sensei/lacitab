@@ -45,7 +45,16 @@ Satu momen yang boleh terasa istimewa: ikon ditumpuk ke ikon lain lalu menjadi f
     [ic] [ic] [fd] [ic] [ic] [ic] [ic] [ic]
     [ic] [ic] [ic] [fd] [ic] [+ ]
 
-Grid menyesuaikan jumlah kolom sendiri. Di jendela sempit (360px) tetap bisa dipakai.
+Pilihan **Tata letak** di dialog **Tampilan** (disimpan di `lacitab_appearance`, diterapkan lewat `js/theme-boot.js` agar tidak berkedip; bawaan `Melayang` agar data dan cadangan lama tetap kompatibel):
+- **Melayang** (bawaan): kotak cari, chip grup, dan grid melayang langsung di atas latar.
+- **Penuh**: kotak cari berada di atas, sedangkan chip grup dan grid duduk di panel polos `surface` (sudut atas `28px`) yang menutupi latar di area konten hingga bawah layar.
+- **Setengah**: kotak cari di atas, latar terlihat di separuh atas layar, lalu panel polos `surface` (sudut atas `28px`) muncul dari sekitar tengah layar sampai bawah.
+
+Pada tata letak `Penuh` dan `Setengah`, daftar ikon banyak digulir di dalam panel (termasuk auto-scroll saat menyeret pintasan ke tepi atas/bawah panel). Di jendela pendek, panel menjaga ruang minimal agar sekitar 2 baris pintasan tetap terlihat. Grid menyesuaikan jumlah kolom sendiri; di jendela sempit (`360px`) tetap bisa dipakai.
+
+## Pencarian pintasan
+- Mengetik di kotak cari menampilkan maks. `6` pintasan yang cocok berdasarkan nama atau alamat URL dari seluruh grup dan folder, beserta label lokasinya (contoh: `Utama`, `Utama / Kerja`).
+- Navigasi keyboard: `ArrowDown` dan `ArrowUp` memilih hasil, `Enter` membuka hasil yang dipilih (jika tidak ada hasil dipilih, `Enter` tetap mencari di web lewat mesin pencari default), `Escape` menutup daftar hasil.
 
 ## Gerak
 - Hanya sebagai respons aksi pengguna, sekitar 200ms.

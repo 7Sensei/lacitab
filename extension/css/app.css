@@ -60,9 +60,107 @@ input[type="file"] {
   position: relative;
   z-index: 1;
   width: 100%;
+  min-height: 100vh;
+}
+
+.page-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding-top: var(--space-8);
+}
+
+.search-wrap {
+  position: relative;
+  z-index: 20;
+  width: min(34rem, calc(100% - var(--space-12)));
+  margin: 0 auto var(--space-6);
+  flex-shrink: 0;
+}
+
+.panel-spacer {
+  display: none;
+  flex-shrink: 0;
+}
+
+.content-panel {
+  width: 100%;
+}
+
+.content-panel__inner {
+  width: 100%;
   max-width: var(--lacitab-max-width);
   margin-inline: auto;
-  padding: var(--space-8) var(--space-6) var(--space-12);
+  padding: 0 var(--space-6) var(--space-12);
+}
+
+/* Tata letak Penuh: chip grup dan grid di panel polos menutupi latar */
+:root[data-layout="full"] body,
+:root[data-layout="half"] body {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+:root[data-layout="full"] .page-shell,
+:root[data-layout="half"] .page-shell {
+  height: 100%;
+  min-height: 0;
+}
+
+:root[data-layout="full"] .page-main,
+:root[data-layout="half"] .page-main {
+  height: 100%;
+  min-height: 0;
+  padding-top: var(--space-6);
+}
+
+:root[data-layout="full"] .search-wrap,
+:root[data-layout="half"] .search-wrap {
+  margin-bottom: var(--space-4);
+}
+
+:root[data-layout="full"] .content-panel,
+:root[data-layout="half"] .content-panel {
+  flex: 1 1 0;
+  min-height: min(21.5rem, calc(100dvh - 5.5rem));
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--md-sys-color-surface);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large) 0 0;
+  overflow: hidden;
+}
+
+:root[data-layout="full"] .content-panel__inner,
+:root[data-layout="half"] .content-panel__inner {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-6) var(--space-6) 0;
+}
+
+:root[data-layout="full"] .group-bar,
+:root[data-layout="half"] .group-bar {
+  flex-shrink: 0;
+  margin-bottom: var(--space-4);
+}
+
+:root[data-layout="full"] .panel-scroll,
+:root[data-layout="half"] .panel-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--space-1);
+  padding-bottom: var(--space-8);
+}
+
+/* Tata letak Setengah: latar terlihat di separuh atas, minimal 2 baris di jendela pendek */
+:root[data-layout="half"] .panel-spacer {
+  display: block;
+  height: clamp(0px, calc(45dvh - 5.5rem), max(0px, calc(100dvh - 27rem)));
 }
 
 /* Lapisan gambar latar belakang */
@@ -91,8 +189,8 @@ input[type="file"] {
   background-color: var(--lacitab-wallpaper-scrim);
 }
 
-/* Penyesuaian keterbacaan di atas foto terang maupun gelap */
-body.has-wallpaper .tile-label {
+/* Penyesuaian keterbacaan di atas foto terang maupun gelap (hanya mode Melayang) */
+:root[data-layout="floating"] body.has-wallpaper .tile-label {
   width: auto;
   max-width: 100%;
   padding: 2px var(--space-2);
@@ -101,16 +199,16 @@ body.has-wallpaper .tile-label {
   color: var(--lacitab-wallpaper-label-fg);
 }
 
-body.has-wallpaper .group-chip:not([aria-pressed="true"]):not(.is-group-drop-target),
-body.has-wallpaper .icon-btn--outlined,
-body.has-wallpaper .icon-btn--menu {
+:root[data-layout="floating"] body.has-wallpaper .group-chip:not([aria-pressed="true"]):not(.is-group-drop-target),
+:root[data-layout="floating"] body.has-wallpaper .icon-btn--outlined,
+:root[data-layout="floating"] body.has-wallpaper .icon-btn--menu {
   background-color: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
 }
 
-body.has-wallpaper .group-chip:not([aria-pressed="true"]):hover,
-body.has-wallpaper .icon-btn--outlined:hover,
-body.has-wallpaper .icon-btn--menu:hover {
+:root[data-layout="floating"] body.has-wallpaper .group-chip:not([aria-pressed="true"]):hover,
+:root[data-layout="floating"] body.has-wallpaper .icon-btn--outlined:hover,
+:root[data-layout="floating"] body.has-wallpaper .icon-btn--menu:hover {
   background-image: linear-gradient(var(--md-sys-state-hover), var(--md-sys-state-hover));
 }
 
@@ -119,15 +217,15 @@ body.has-wallpaper .search-form {
   border-color: var(--md-sys-color-outline);
 }
 
-body.has-wallpaper .tile-link:hover,
-body.has-wallpaper .tile-folder:hover,
-body.has-wallpaper .tile-add:hover {
+:root[data-layout="floating"] body.has-wallpaper .tile-link:hover,
+:root[data-layout="floating"] body.has-wallpaper .tile-folder:hover,
+:root[data-layout="floating"] body.has-wallpaper .tile-add:hover {
   background-color: transparent;
 }
 
-body.has-wallpaper .tile-link:hover .tile-surface,
-body.has-wallpaper .tile-folder:hover .tile-surface,
-body.has-wallpaper .tile-add:hover .tile-surface {
+:root[data-layout="floating"] body.has-wallpaper .tile-link:hover .tile-surface,
+:root[data-layout="floating"] body.has-wallpaper .tile-folder:hover .tile-surface,
+:root[data-layout="floating"] body.has-wallpaper .tile-add:hover .tile-surface {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
@@ -291,13 +389,100 @@ body.has-wallpaper .tile-add:hover .tile-surface {
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  max-width: 34rem;
   min-height: var(--space-12);
-  margin: 0 auto var(--space-6);
+  margin: 0;
   padding: 0 var(--space-1) 0 var(--space-4);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-full);
   background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Dropdown hasil cari pintasan */
+.search-results {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  z-index: 45;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1) 0;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--md-sys-elevation-2);
+  overflow: hidden;
+}
+
+.search-results__item {
+  margin: 0;
+}
+
+.search-results__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--lacitab-tap-target);
+  padding: var(--space-2) var(--space-4);
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+}
+
+.search-results__link:hover,
+.search-results__link[aria-selected="true"] {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.search-results__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.search-results__title {
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-results__meta {
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-results__link[aria-selected="true"] .search-results__meta {
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.search-results__location {
+  flex-shrink: 0;
+  max-width: 9rem;
+  padding: 2px var(--space-2);
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-results__link[aria-selected="true"] .search-results__location {
+  background-color: var(--md-sys-color-surface-container-lowest);
   color: var(--md-sys-color-on-surface);
 }
 
@@ -1208,16 +1393,26 @@ body.is-dragging-item * {
 }
 
 @media (max-width: 480px) {
-  .page-shell {
-    padding: var(--space-6) var(--space-4) var(--space-10);
+  .page-main {
+    padding-top: var(--space-6);
+  }
+
+  .search-wrap {
+    width: calc(100% - var(--space-8));
+    margin-bottom: var(--space-4);
+  }
+
+  .content-panel__inner {
+    padding: 0 var(--space-4) var(--space-10);
+  }
+
+  :root[data-layout="full"] .content-panel__inner,
+  :root[data-layout="half"] .content-panel__inner {
+    padding: var(--space-4) var(--space-4) 0;
   }
 
   .swatch-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .search-form {
-    margin-bottom: var(--space-4);
   }
 
   .group-bar {
