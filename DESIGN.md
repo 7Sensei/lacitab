@@ -57,8 +57,13 @@ Pada tata letak `Penuh` dan `Setengah`, daftar ikon banyak digulir di dalam pane
 - Navigasi keyboard: `ArrowDown` dan `ArrowUp` memilih hasil, `Enter` membuka hasil yang dipilih (jika tidak ada hasil dipilih, `Enter` tetap mencari di web lewat mesin pencari default), `Escape` menutup daftar hasil.
 
 ## Gerak
-- Hanya sebagai respons aksi pengguna, sekitar 200ms.
-- Matikan jika `prefers-reduced-motion`.
+- Bahasa visual tetap Material Design 3, tetapi rasa gerak mengikuti fisika pegas halus bergaya iOS:
+  - Masuk: `350-450ms` memakai kurva pegas CSS `linear(...)` dengan sedikit pantulan halus.
+  - Keluar: `200-250ms` tanpa pantulan (`cubic-bezier(0.3, 0, 0.8, 0.15)`).
+- Folder membesar dari posisi dan ukuran ubin asalnya (termasuk saat panel digulir di ketiga tata letak) lalu mengecil kembali ke ubin tersebut saat ditutup; backdrop meredup dan sedikit buram (`backdrop-filter: blur(6px)` hanya pada backdrop dialog folder).
+- Dialog, menu, dan snackbar muncul dari skala `0.92` sambil memudar masuk, lalu memudar keluar sebelum benar-benar tertutup (termasuk `<dialog>` saat menekan `Escape`).
+- Ubin ikon mengecil halus saat ditekan (`scale(0.92)`) dan memantul halus saat dilepas. Setelah urutan berubah (bukan selagi diseret), ikon lain bergeser halus ke posisi baru lewat FLIP (`transform`).
+- Utamakan `transform` dan `opacity`. Tidak ada animasi masuk saat tab baru dibuka. Matikan seluruh gerak non-esensial saat `prefers-reduced-motion: reduce`.
 
 ## Tulisan antarmuka
 Bahasa Indonesia santai dan jelas: "Tambah pintasan", "Hapus", "Urungkan".

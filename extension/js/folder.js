@@ -1,4 +1,5 @@
 import { createLinkTile } from "./grid.js";
+import { closeDialogAnimated, openDialogAnimated } from "./motion.js";
 
 export function createFolderController(dom, callbacks) {
   let openFolderId = null;
@@ -11,6 +12,13 @@ export function createFolderController(dom, callbacks) {
 
   function getOpenFolderId() {
     return openFolderId;
+  }
+
+  function findFolderTile(folderId) {
+    if (!folderId || !callbacks.getFolderTileEl) {
+      return null;
+    }
+    return callbacks.getFolderTileEl(folderId);
   }
 
   function render(folder) {
@@ -44,9 +52,9 @@ export function createFolderController(dom, callbacks) {
   function open(folder, triggerEl, focusTitle = false) {
     returnFocusEl = triggerEl || document.activeElement;
     render(folder);
-    if (!dom.dialog.open) {
-      dom.dialog.showModal();
-    }
+    const originEl = findFolderTile(folder.id) || triggerEl;
+    openDialogAnimated(dom.dialog, { folderOriginEl: originEl });
+
     if (focusTitle) {
       dom.titleInput.focus();
       dom.titleInput.select();
@@ -61,16 +69,31 @@ export function createFolderController(dom, callbacks) {
   }
 
   function close(nextFocusEl = null) {
+    const closingId = openFolderId;
     const focusTarget = nextFocusEl || returnFocusEl;
-    openFolderId = null;
+    const originEl = findFolderTile(closingId) || returnFocusEl;
+
+    if (!dom.dialog.open) {
+      openFolderId = null;
+      returnFocusEl = null;
+      dom.dialog.classList.remove("is-extract-ready");
+      if (focusTarget && focusTarget.isConnected) {
+        focusTarget.focus();
+      }
+      return;
+    }
+
     dom.dialog.classList.remove("is-extract-ready");
-    if (dom.dialog.open) {
-      dom.dialog.close();
-    }
-    returnFocusEl = null;
-    if (focusTarget && focusTarget.isConnected) {
-      focusTarget.focus();
-    }
+    closeDialogAnimated(dom.dialog, {
+      folderOriginEl: originEl,
+      onClosed: () => {
+        openFolderId = null;
+        returnFocusEl = null;
+        if (focusTarget && focusTarget.isConnected) {
+          focusTarget.focus();
+        }
+      },
+    });
   }
 
   async function commitTitle() {
@@ -110,6 +133,11 @@ export function createFolderController(dom, callbacks) {
   });
 
   dom.closeBtn.addEventListener("click", () => close());
+
+  dom.dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
 
   dom.dialog.addEventListener("click", (event) => {
     if (event.target === dom.dialog) {

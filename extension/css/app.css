@@ -1023,6 +1023,16 @@ body.has-wallpaper .search-form {
 /* Dialog folder */
 .folder-dialog {
   width: min(30rem, calc(100vw - 2rem));
+  transform-origin: center center;
+}
+
+.folder-dialog::backdrop {
+  background-color: var(--md-sys-color-scrim);
+  opacity: 1;
+}
+
+.folder-dialog.is-closing::backdrop {
+  opacity: 0;
 }
 
 .folder-dialog.is-extract-ready {
@@ -1189,10 +1199,16 @@ body.is-dragging-item * {
   color: var(--md-sys-color-on-surface);
   box-shadow: var(--md-sys-elevation-3);
   overflow: auto;
+  transform-origin: center center;
 }
 
 .app-dialog::backdrop {
   background-color: var(--md-sys-color-scrim);
+  opacity: 1;
+}
+
+.app-dialog.is-closing::backdrop {
+  opacity: 0;
 }
 
 .dialog-form {
@@ -1387,8 +1403,30 @@ body.is-dragging-item * {
 
   .tile-surface {
     transition:
-      transform var(--md-sys-motion-duration-base) var(--md-sys-motion-easing-standard),
+      transform var(--lacitab-motion-enter-duration) var(--lacitab-motion-spring),
       background-color var(--md-sys-motion-duration-base) var(--md-sys-motion-easing-standard);
+  }
+
+  .tile-link:active .tile-surface,
+  .tile-folder:active .tile-surface,
+  .tile-add:active .tile-surface {
+    transform: scale(0.92);
+    transition: transform 100ms var(--md-sys-motion-easing-standard);
+  }
+
+  .app-dialog::backdrop {
+    transition: opacity var(--lacitab-motion-exit-duration) var(--lacitab-motion-exit);
+  }
+
+  .folder-dialog::backdrop {
+    backdrop-filter: blur(6px);
+    transition:
+      opacity var(--lacitab-motion-exit-duration) var(--lacitab-motion-exit),
+      backdrop-filter var(--lacitab-motion-exit-duration) var(--lacitab-motion-exit);
+  }
+
+  .folder-dialog.is-closing::backdrop {
+    backdrop-filter: blur(0px);
   }
 }
 

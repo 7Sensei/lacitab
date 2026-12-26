@@ -46,6 +46,14 @@ import {
   saveAppearance,
   saveWallpaper,
 } from "./theme.js";
+import {
+  animateOverlayEnter,
+  animateOverlayExit,
+  captureTileRects,
+  closeDialogAnimated,
+  openDialogAnimated,
+  playFlip,
+} from "./motion.js";
 
 const SNACKBAR_DURATION_MS = 8000;
 
@@ -181,6 +189,10 @@ const folderController = createFolderController(
   },
   {
     onOpenMenu: openTileMenu,
+    getFolderTileEl: (folderId) => {
+      const escaped = CSS.escape(folderId);
+      return elements.shortcutGrid.querySelector(`.tile-item[data-id="${escaped}"]`);
+    },
     onRename: async (folderId, newTitle) => {
       try {
         const result = await renameFolder(appState, folderId, newTitle);
@@ -241,6 +253,7 @@ function positionMenu(menuEl, point) {
 
   menuEl.style.left = `${left}px`;
   menuEl.style.top = `${top}px`;
+  animateOverlayEnter(menuEl);
 }
 
 function renderIconPreview() {
@@ -375,11 +388,12 @@ function closeAppMenu(restoreFocus = false) {
   if (elements.appMenu.hidden) {
     return;
   }
-  elements.appMenu.hidden = true;
   elements.appMenuBtn.setAttribute("aria-expanded", "false");
-  if (restoreFocus && elements.appMenuBtn.isConnected) {
-    elements.appMenuBtn.focus();
-  }
+  animateOverlayExit(elements.appMenu, () => {
+    if (restoreFocus && elements.appMenuBtn.isConnected) {
+      elements.appMenuBtn.focus();
+    }
+  });
 }
 
 function openAppMenu() {
@@ -402,12 +416,14 @@ function closeGroupMenu(restoreFocus = false) {
   if (elements.groupMenu.hidden) {
     return;
   }
-  elements.groupMenu.hidden = true;
-  if (restoreFocus && activeGroupMenuTrigger && activeGroupMenuTrigger.isConnected) {
-    activeGroupMenuTrigger.focus();
-  }
+  const trigger = activeGroupMenuTrigger;
   activeGroupMenuId = null;
   activeGroupMenuTrigger = null;
+  animateOverlayExit(elements.groupMenu, () => {
+    if (restoreFocus && trigger && trigger.isConnected) {
+      trigger.focus();
+    }
+  });
 }
 
 function openGroupMenu(groupId, point, triggerEl) {
@@ -426,18 +442,20 @@ function closeTileMenu(restoreFocus = false) {
   if (elements.tileMenu.hidden) {
     return;
   }
-  elements.tileMenu.hidden = true;
-  if (elements.tileMenu.parentNode !== document.body) {
-    document.body.appendChild(elements.tileMenu);
-  }
-  if (activeMenuTrigger) {
-    activeMenuTrigger.setAttribute("aria-expanded", "false");
-    if (restoreFocus && activeMenuTrigger.isConnected) {
-      activeMenuTrigger.focus();
-    }
-  }
+  const trigger = activeMenuTrigger;
   activeMenuContext = null;
   activeMenuTrigger = null;
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "false");
+  }
+  animateOverlayExit(elements.tileMenu, () => {
+    if (elements.tileMenu.parentNode !== document.body) {
+      document.body.appendChild(elements.tileMenu);
+    }
+    if (restoreFocus && trigger && trigger.isConnected) {
+      trigger.focus();
+    }
+  });
 }
 
 function configureMenuItems(item, folderId) {
@@ -530,8 +548,9 @@ function openPickerDialog(title, entries, triggerEl, onSelect) {
 
     btn.addEventListener("click", async () => {
       pickerReturnFocus = null;
-      elements.pickerDialog.close();
-      await onSelect(entry);
+      closeDialogAnimated(elements.pickerDialog, {
+        onClosed: () => onSelect(entry),
+      });
     });
 
     li.appendChild(btn);
@@ -539,7 +558,7 @@ function openPickerDialog(title, entries, triggerEl, onSelect) {
   }
 
   elements.pickerList.replaceChildren(fragment);
-  elements.pickerDialog.showModal();
+  openDialogAnimated(elements.pickerDialog);
   const firstBtn = elements.pickerList.querySelector(".picker-item");
   if (firstBtn) {
     firstBtn.focus();
@@ -571,7 +590,7 @@ function openAppearanceDialog() {
   closeAllMenus(false);
   setFieldError(elements.wallpaperFileInput, elements.wallpaperError, "");
   syncAppearanceControls();
-  elements.appearanceDialog.showModal();
+  openDialogAnimated(elements.appearanceDialog);
   const checkedMode = elements.appearanceDialog.querySelector('input[name="appearanceMode"]:checked');
   if (checkedMode) {
     checkedMode.focus();
@@ -629,7 +648,7 @@ function openGroupDialog(group, triggerEl) {
   elements.groupDialogTitle.textContent = group ? "Ganti nama grup" : "Tambah grup";
   elements.groupNameInput.value = group ? group.name : "";
   setFieldError(elements.groupNameInput, elements.groupNameError, "");
-  elements.groupDialog.showModal();
+  openDialogAnimated(elements.groupDialog);
   elements.groupNameInput.focus();
   elements.groupNameInput.select();
 }
@@ -645,7 +664,7 @@ function openAddDialog(triggerEl) {
   elements.iconInput.value = "";
   clearAllErrors();
   renderIconPreview();
-  elements.dialog.showModal();
+  openDialogAnimated(elements.dialog);
   elements.titleInput.focus();
 }
 
@@ -660,14 +679,12 @@ function openEditDialog(item, triggerEl) {
   elements.iconInput.value = "";
   clearAllErrors();
   renderIconPreview();
-  elements.dialog.showModal();
+  openDialogAnimated(elements.dialog);
   elements.titleInput.focus();
 }
 
 function closeDialog() {
-  if (elements.dialog.open) {
-    elements.dialog.close();
-  }
+  closeDialogAnimated(elements.dialog);
 }
 
 function clearSnackbarTimer() {
@@ -679,11 +696,16 @@ function clearSnackbarTimer() {
 
 function hideSnackbar() {
   clearSnackbarTimer();
-  elements.snackbar.hidden = true;
-  if (elements.snackbar.parentNode !== document.body) {
-    document.body.appendChild(elements.snackbar);
-  }
   lastUndoSnapshot = null;
+  animateOverlayExit(
+    elements.snackbar,
+    () => {
+      if (elements.snackbar.parentNode !== document.body) {
+        document.body.appendChild(elements.snackbar);
+      }
+    },
+    "translateX(-50%)"
+  );
 }
 
 function scheduleSnackbarHide() {
@@ -701,7 +723,7 @@ function showUndoSnackbar(message, snapshot) {
   elements.snackbarMessage.textContent = message;
   elements.snackbarUndoBtn.hidden = !snapshot;
   mountInTopLayer(elements.snackbar);
-  elements.snackbar.hidden = false;
+  animateOverlayEnter(elements.snackbar, "translateX(-50%)");
   scheduleSnackbarHide();
 }
 
@@ -788,6 +810,8 @@ async function handleShift(item, folderId, delta) {
   if (!location) {
     return;
   }
+  const containerEl = folderId ? elements.folderGrid : elements.shortcutGrid;
+  const prevRects = captureTileRects(containerEl);
   try {
     if (folderId) {
       const targetIndex = delta < 0 ? location.index - 1 : location.index + 2;
@@ -797,6 +821,7 @@ async function handleShift(item, folderId, delta) {
       appState = await reorderItem(appState, item.id, targetIndex);
     }
     renderView();
+    playFlip(containerEl, prevRects);
     focusTileById(item.id, ".tile-menu-btn");
   } catch (error) {
     showErrorState(
@@ -953,18 +978,18 @@ async function handleBackupFilePicked() {
   const { groups, folders, links } = check.stats;
   const appearanceNote = check.appearance ? " Pengaturan tampilan ikut diterapkan." : "";
   elements.confirmImportMessage.textContent = `Cadangan berisi ${groups} grup, ${folders} folder, dan ${links} pintasan.${appearanceNote} Data saat ini akan diganti seluruhnya.`;
-  elements.confirmImportDialog.showModal();
+  openDialogAnimated(elements.confirmImportDialog);
   elements.cancelImportBtn.focus();
 }
 
 async function handleApplyImport() {
   if (!pendingImportPayload) {
-    elements.confirmImportDialog.close();
+    closeDialogAnimated(elements.confirmImportDialog);
     return;
   }
   const toApply = pendingImportPayload;
   pendingImportPayload = null;
-  elements.confirmImportDialog.close();
+  closeDialogAnimated(elements.confirmImportDialog);
 
   try {
     appState = await replaceAllState(toApply.state);
@@ -1001,7 +1026,7 @@ async function handleGroupFormSubmit(event) {
       const result = await addGroup(appState, name);
       appState = result.state;
     }
-    elements.groupDialog.close();
+    closeDialogAnimated(elements.groupDialog);
     renderView();
   } catch {
     setFieldError(elements.groupNameInput, elements.groupNameError, "Gagal menyimpan grup.");
@@ -1272,9 +1297,11 @@ attachDragController({
   folderGridEl: elements.folderGrid,
   onDragStart: () => closeAllMenus(false),
   onReorder: async (draggedId, targetIndex) => {
+    const prevRects = captureTileRects(elements.shortcutGrid);
     try {
       appState = await reorderItem(appState, draggedId, targetIndex);
       renderView();
+      playFlip(elements.shortcutGrid, prevRects);
     } catch (error) {
       showErrorState(
         `Gagal mengurutkan pintasan. ${error instanceof Error ? error.message : ""}`.trim()
@@ -1282,9 +1309,11 @@ attachDragController({
     }
   },
   onReorderInFolder: async (folderId, draggedId, targetIndex) => {
+    const prevRects = captureTileRects(elements.folderGrid);
     try {
       appState = await reorderInFolder(appState, folderId, draggedId, targetIndex);
       renderView();
+      playFlip(elements.folderGrid, prevRects);
     } catch (error) {
       showErrorState(
         `Gagal mengurutkan isi folder. ${error instanceof Error ? error.message : ""}`.trim()
@@ -1519,10 +1548,14 @@ elements.groupForm.addEventListener("submit", handleGroupFormSubmit);
 elements.groupNameInput.addEventListener("input", () => {
   setFieldError(elements.groupNameInput, elements.groupNameError, "");
 });
-elements.cancelGroupBtn.addEventListener("click", () => elements.groupDialog.close());
+elements.cancelGroupBtn.addEventListener("click", () => closeDialogAnimated(elements.groupDialog));
+elements.groupDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeDialogAnimated(elements.groupDialog);
+});
 elements.groupDialog.addEventListener("click", (event) => {
   if (event.target === elements.groupDialog) {
-    elements.groupDialog.close();
+    closeDialogAnimated(elements.groupDialog);
   }
 });
 elements.groupDialog.addEventListener("close", () => {
@@ -1563,10 +1596,14 @@ elements.wallpaperBlurInput.addEventListener("input", () => {
 elements.wallpaperBlurInput.addEventListener("change", () => {
   updateAppearance({ blur: Number(elements.wallpaperBlurInput.value) });
 });
-elements.closeAppearanceBtn.addEventListener("click", () => elements.appearanceDialog.close());
+elements.closeAppearanceBtn.addEventListener("click", () => closeDialogAnimated(elements.appearanceDialog));
+elements.appearanceDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeDialogAnimated(elements.appearanceDialog);
+});
 elements.appearanceDialog.addEventListener("click", (event) => {
   if (event.target === elements.appearanceDialog) {
-    elements.appearanceDialog.close();
+    closeDialogAnimated(elements.appearanceDialog);
   }
 });
 elements.appearanceDialog.addEventListener("close", () => {
@@ -1585,20 +1622,29 @@ if (window.matchMedia) {
 
 elements.cancelImportBtn.addEventListener("click", () => {
   pendingImportPayload = null;
-  elements.confirmImportDialog.close();
+  closeDialogAnimated(elements.confirmImportDialog);
 });
 elements.applyImportBtn.addEventListener("click", handleApplyImport);
+elements.confirmImportDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  pendingImportPayload = null;
+  closeDialogAnimated(elements.confirmImportDialog);
+});
 elements.confirmImportDialog.addEventListener("click", (event) => {
   if (event.target === elements.confirmImportDialog) {
     pendingImportPayload = null;
-    elements.confirmImportDialog.close();
+    closeDialogAnimated(elements.confirmImportDialog);
   }
 });
 
-elements.cancelPickerBtn.addEventListener("click", () => elements.pickerDialog.close());
+elements.cancelPickerBtn.addEventListener("click", () => closeDialogAnimated(elements.pickerDialog));
+elements.pickerDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeDialogAnimated(elements.pickerDialog);
+});
 elements.pickerDialog.addEventListener("click", (event) => {
   if (event.target === elements.pickerDialog) {
-    elements.pickerDialog.close();
+    closeDialogAnimated(elements.pickerDialog);
   }
 });
 elements.pickerDialog.addEventListener("close", () => {
@@ -1637,6 +1683,10 @@ elements.clearIconBtn.addEventListener("click", () => {
 });
 
 elements.cancelDialogBtn.addEventListener("click", closeDialog);
+elements.dialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeDialog();
+});
 elements.dialog.addEventListener("click", (event) => {
   if (event.target === elements.dialog) {
     closeDialog();
